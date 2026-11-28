@@ -1,6 +1,6 @@
 # Jobly
 
-Jobly es un prototipo de plataforma de empleo inspirado en Glassdoor. Reúne una interfaz para explorar vacantes y empresas, y una arquitectura backend preparada para crecer hacia reseñas, sueldos, entrevistas y candidaturas.
+Jobly es un prototipo de plataforma de empleo. Reúne una interfaz para explorar vacantes y empresas, y una arquitectura backend preparada para crecer hacia reseñas, sueldos, entrevistas y candidaturas.
 
 > **Estado:** la interfaz usa datos de muestra. Los servicios backend y el gateway tienen endpoints básicos de salud y prueba; todavía no implementan persistencia, autenticación ni las funciones completas del producto.
 
