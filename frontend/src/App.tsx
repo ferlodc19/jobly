@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -5,15 +6,24 @@ import { HomePage } from './pages/HomePage';
 import { JobsPage } from './pages/JobsPage';
 import { SavedJobsPage } from './pages/SavedJobsPage';
 import { AccessPage } from './pages/AccessPage';
+import { CompaniesPage } from './pages/CompaniesPage';
+import { CompanyProfilePage } from './pages/CompanyProfilePage';
+import { HelpPage, PrivacyPage, TermsPage } from './pages/InformationPages';
+import { ReviewsPage, ReviewFormPage } from './pages/ReviewsPage';
+import { InterviewsPage, SalaryFormPage, SalariesPage, SalaryDetailPage } from './pages/InsightsPages';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { AlertsPage } from './pages/AlertsPage';
 import { SavedJobsProvider } from './context/SavedJobsContext';
+import { ApplicationsProvider } from './context/ApplicationsContext';
 
-function ComingSoon({ title }: { title: string }) {
-  return (
-    <div className="max-w-container mx-auto px-4 sm:px-6 lg:px-16 py-20 text-center">
-      <h1 className="text-[32px] font-bold text-ink">{title}</h1>
-      <p className="mt-2 text-ink-2">Vista en construcción — siguiente paso del plan.</p>
-    </div>
-  );
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
 }
 
 function AppLayout() {
@@ -27,24 +37,20 @@ function AppLayout() {
           <Route path="/" element={<HomePage />} />
           <Route path="/empleos" element={<JobsPage />} />
           <Route path="/guardados" element={<SavedJobsPage />} />
-          <Route path="/empresas" element={<ComingSoon title="Empresas" />} />
-          <Route
-            path="/empresas/:slug"
-            element={<ComingSoon title="Perfil de empresa" />}
-          />
-          <Route
-            path="/empresas/:slug/resenas"
-            element={<ComingSoon title="Reseñas de empresa" />}
-          />
-          <Route
-            path="/empresas/:slug/entrevistas"
-            element={<ComingSoon title="Entrevistas" />}
-          />
-          <Route path="/sueldos" element={<ComingSoon title="Sueldos" />} />
-          <Route path="/sueldos/:puesto" element={<ComingSoon title="Sueldos" />} />
+          <Route path="/alertas" element={<AlertsPage />} />
+          <Route path="/empresas" element={<CompaniesPage />} />
+          <Route path="/empresas/:slug" element={<CompanyProfilePage />} />
+          <Route path="/empresas/:slug/resenas" element={<ReviewsPage />} />
+          <Route path="/empresas/:slug/resenas/nueva" element={<ReviewFormPage />} />
+          <Route path="/empresas/:slug/entrevistas" element={<InterviewsPage />} />
+          <Route path="/sueldos" element={<SalariesPage />} />
+          <Route path="/sueldos/agregar" element={<SalaryFormPage />} />
+          <Route path="/sueldos/:puesto" element={<SalaryDetailPage />} />
           <Route path="/acceso" element={<AccessPage />} />
-          <Route path="/privacidad" element={<ComingSoon title="Aviso de privacidad" />} />
-          <Route path="/terminos" element={<ComingSoon title="T\u00e9rminos y condiciones" />} />
+          <Route path="/privacidad" element={<PrivacyPage />} />
+          <Route path="/terminos" element={<TermsPage />} />
+          <Route path="/ayuda" element={<HelpPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
       <Footer />
@@ -54,11 +60,14 @@ function AppLayout() {
 
 export function App() {
   return (
-    <SavedJobsProvider>
-      <BrowserRouter>
-        <AppLayout />
-      </BrowserRouter>
-    </SavedJobsProvider>
+    <ApplicationsProvider>
+      <SavedJobsProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <AppLayout />
+        </BrowserRouter>
+      </SavedJobsProvider>
+    </ApplicationsProvider>
   );
 }
 

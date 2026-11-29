@@ -8,14 +8,15 @@ import {
   Star,
   Bell,
   Zap,
-  MoreHorizontal,
   Pencil,
   CheckCircle2,
   BellRing,
 } from 'lucide-react';
 import { MOCK_JOBS, type JobWithCompanyMeta } from '../data/mockJobs';
+import { MOCK_COMPANIES } from '../services/mockData';
 import type { WorkModality } from '../types/jobly';
 import { useSavedJobs } from '../context/useSavedJobs';
+import { useApplications } from '../context/useApplications';
 
 function formatCurrencyMXN(amount: number): string {
   return new Intl.NumberFormat('es-MX', {
@@ -46,9 +47,10 @@ export function JobsPage() {
   const [selectedJobId, setSelectedJobId] = useState<string>(
     searchParams.get('id') ?? MOCK_JOBS[0]?.id ?? ''
   );
-  const [appliedIds, setAppliedIds] = useState<string[]>([]);
+  const { applyToJob, hasAppliedToJob } = useApplications();
   const [alertCreated, setAlertCreated] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
+  const [qualificationsNotice, setQualificationsNotice] = useState(false);
 
   const filteredJobs = useMemo(() => {
     return MOCK_JOBS.filter((job) => {
@@ -78,11 +80,12 @@ export function JobsPage() {
       filteredJobs.find((j) => j.id === selectedJobId) ?? filteredJobs[0]
     );
   }, [filteredJobs, selectedJobId]);
+  const activeCompany = MOCK_COMPANIES.find(
+    (company) => company.name === activeJob?.companyName
+  );
 
   function handleApply(job: JobWithCompanyMeta) {
-    if (!appliedIds.includes(job.id)) {
-      setAppliedIds((prev) => [...prev, job.id]);
-    }
+    applyToJob(job.id, job.applyMethod);
   }
 
   function handleSelectJob(jobId: string) {
@@ -351,13 +354,6 @@ export function JobsPage() {
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      aria-label="Más opciones"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg bg-field text-ink-2 transition-colors hover:text-ink"
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </button>
                   </div>
 
                   <h1 className="mt-3 text-[24px] font-bold leading-tight text-ink sm:text-[26px]">
@@ -376,14 +372,14 @@ export function JobsPage() {
 
                   {/* Botón Candidatura rápida + Guardar */}
                   <div className="mt-5 flex items-center gap-2.5">
-                    {appliedIds.includes(activeJob.id) ? (
+                    {hasAppliedToJob(activeJob.id) ? (
                       <button
                         type="button"
                         disabled
                         className="inline-flex h-[42px] items-center gap-2 rounded-lg bg-mint-50 px-5 text-[14px] font-semibold text-green-700"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        Candidatura enviada
+                        Postulación de prueba registrada
                       </button>
                     ) : (
                       <button
@@ -417,6 +413,12 @@ export function JobsPage() {
                       )}
                     </button>
                   </div>
+                  {hasAppliedToJob(activeJob.id) && (
+                    <p className="mt-2 text-xs leading-5 text-ink-2" role="status">
+                      Solo se guardó en este navegador; todavía no se envió a la empresa. Puedes verla en{' '}
+                      <Link to="/guardados?tab=postulaciones" className="font-semibold text-green-700 hover:underline">Postulaciones</Link>.
+                    </p>
+                  )}
                 </section>
 
                 {/* Tarjeta 2: Tus cualificaciones para este empleo */}
@@ -427,6 +429,8 @@ export function JobsPage() {
                     </h2>
                     <button
                       type="button"
+                      onClick={() => setQualificationsNotice((visible) => !visible)}
+                      aria-expanded={qualificationsNotice}
                       className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:text-green-700"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -445,6 +449,11 @@ export function JobsPage() {
                       </div>
                     ))}
                   </div>
+                  {qualificationsNotice && (
+                    <p className="mt-4 rounded-lg bg-field p-3 text-sm text-ink-2" role="status">
+                      La edición del perfil estará disponible cuando conectemos las cuentas. Estas cualificaciones son datos de muestra.
+                    </p>
+                  )}
                 </section>
 
                 {/* Tarjeta 3: A quién buscamos / Qué harás */}
@@ -522,7 +531,7 @@ export function JobsPage() {
                   </div>
 
                   <Link
-                    to={`/empresas/${activeJob.companyId}`}
+                    to={activeCompany ? `/empresas/${activeCompany.slug}` : '/empresas'}
                     className="mt-5 inline-block text-[13px] font-bold text-green-700 underline hover:text-green-800"
                   >
                     Ver perfil, reseñas y sueldos

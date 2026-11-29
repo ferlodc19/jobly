@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search, MapPin, Zap, Star, X } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
 import { MOCK_JOBS } from '../data/mockJobs';
+import { MOCK_SALARIES } from '../data/mockInsights';
 import {
   MOCK_COMPANIES,
   formatSalaryRangeMXN,
@@ -10,6 +11,10 @@ import {
 } from '../services/mockData';
 
 type HeroSearchTab = 'empleos' | 'empresas' | 'sueldos';
+
+function salarySlug(value: string) {
+  return value.toLocaleLowerCase('es-MX').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
 
 const TAB_CONFIG: Record<
   HeroSearchTab,
@@ -62,13 +67,7 @@ export function HomePage() {
     } else if (activeTab === 'empresas') {
       navigate(qs ? `/empresas?${qs}` : '/empresas');
     } else {
-      const roleSlug = query.trim()
-        ? encodeURIComponent(query.trim().toLowerCase().replace(/\s+/g, '-'))
-        : 'ingeniero-de-software';
-      const locParam = location.trim()
-        ? `?l=${encodeURIComponent(location.trim())}`
-        : '';
-      navigate(`/sueldos/${roleSlug}${locParam}`);
+      navigate(qs ? `/sueldos?${qs}` : '/sueldos');
     }
   }
 
@@ -343,7 +342,10 @@ export function HomePage() {
                     ·
                   </span>
                   <Link
-                    to={`/sueldos/ingeniero-de-software?empresa=${company.slug}`}
+                    to={(() => {
+                      const salary = MOCK_SALARIES.find((item) => item.companyId === company.id);
+                      return salary ? `/sueldos/${salarySlug(salary.jobTitle)}?empresa=${company.slug}` : '/sueldos';
+                    })()}
                     className="inline-flex min-h-[36px] items-center hover:underline"
                   >
                     Sueldos
