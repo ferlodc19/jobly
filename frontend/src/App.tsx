@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
@@ -18,37 +18,47 @@ function ComingSoon({ title }: { title: string }) {
   );
 }
 
+function AppLayout() {
+  const isAccessPage = useLocation().pathname === '/acceso';
+
+  return (
+    <div className={`min-h-screen flex flex-col text-ink ${isAccessPage ? 'bg-field' : 'bg-white'}`}>
+      {!isAccessPage && <Navbar />}
+      <main className="flex-1">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/empleos" element={<JobsPage />} />
+          <Route path="/guardados" element={<SavedJobsPage />} />
+          <Route path="/empresas" element={<ComingSoon title="Empresas" />} />
+          <Route
+            path="/empresas/:slug"
+            element={<ComingSoon title="Perfil de empresa" />}
+          />
+          <Route
+            path="/empresas/:slug/resenas"
+            element={<ComingSoon title="Reseñas de empresa" />}
+          />
+          <Route
+            path="/empresas/:slug/entrevistas"
+            element={<ComingSoon title="Entrevistas" />}
+          />
+          <Route path="/sueldos" element={<ComingSoon title="Sueldos" />} />
+          <Route path="/sueldos/:puesto" element={<ComingSoon title="Sueldos" />} />
+          <Route path="/acceso" element={<AccessPage />} />
+          <Route path="/privacidad" element={<ComingSoon title="Aviso de privacidad" />} />
+          <Route path="/terminos" element={<ComingSoon title="T\u00e9rminos y condiciones" />} />
+        </Routes>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
 export function App() {
   return (
     <SavedJobsProvider>
       <BrowserRouter>
-        <div className="min-h-screen flex flex-col bg-white text-ink">
-          <Navbar />
-          <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/empleos" element={<JobsPage />} />
-              <Route path="/guardados" element={<SavedJobsPage />} />
-              <Route path="/empresas" element={<CompaniesPage />} />
-              <Route
-                path="/empresas/:slug"
-                element={<CompanyProfilePage />}
-              />
-              <Route
-                path="/empresas/:slug/resenas"
-                element={<ComingSoon title="Reseñas de empresa" />}
-              />
-              <Route
-                path="/empresas/:slug/entrevistas"
-                element={<ComingSoon title="Entrevistas" />}
-              />
-              <Route path="/sueldos" element={<ComingSoon title="Sueldos" />} />
-              <Route path="/sueldos/:puesto" element={<ComingSoon title="Sueldos" />} />
-              <Route path="/acceso" element={<AccessPage />} />
-            </Routes>
-          </main>
-          <Footer />
-        </div>
+        <AppLayout />
       </BrowserRouter>
     </SavedJobsProvider>
   );
