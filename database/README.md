@@ -1,6 +1,7 @@
-# Base de datos
+# Base de Datos — Jobly (MySQL)
 
-- Motor: PostgreSQL 17. Cada microservicio tiene **su propia base de datos** (se crean en `init/01-create-databases.sql`).
-- Las tablas se crean con **migraciones de Entity Framework Core** dentro de cada servicio (`Data/Migrations`).
-- El diagrama entidad-relación en 3FN va en `docs/erd/` (exportado en PNG y en el formato fuente).
-- Reglas de 3FN y de diseño: ver `docs/base-de-datos.md`.
+- **`migrations/`**: Scripts `.sql` ordenados por fecha o versión (`001_init.sql`, `002_...`) para crear o actualizar tablas.
+- **`seeds/`**: Datos de prueba iniciales para desarrollo local.
+- **`diagrams/`**: Diagrama Entidad-Relación (DER) actualizado.
+
+> **Nota:** No subir archivos `.env` con contraseñas locales. Usar `backend/.env.example` como plantilla.
