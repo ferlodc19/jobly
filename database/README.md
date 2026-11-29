@@ -1,4 +1,4 @@
-# Base de datos
+# Base de Datos — Jobly (MySQL)
 
 - Motor: **MySQL 8.0**.
 - Se utiliza una base de datos centralizada (`jobly_db`), inicializada automáticamente desde `init/01-jobly.sql`.

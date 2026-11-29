@@ -6,10 +6,10 @@ Navegador (React) ──► API Gateway (YARP :5000) ──► Identity   :5101
                                                 ├─► Jobs       :5103
                                                 ├─► Reviews    :5104
                                                 └─► Salaries   :5105
-                          PostgreSQL (una BD por servicio) · RabbitMQ (eventos)
+                          MySQL 8.0 (una BD por servicio) · RabbitMQ (eventos)
 ```
 
-| Servicio | Responsabilidad | Ruta por el gateway | Base de datos |
+| Servicio | Responsabilidad | Ruta por el gateway | Basea de datos |
 |---|---|---|---|
 | Identity | registro, login, perfil, habilidades | `/api/identity` | `jobly_identity` |
 | Companies | perfil de empresa, sector, ubicación, seguidores | `/api/companies` | `jobly_companies` |
