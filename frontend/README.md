@@ -1,43 +1,62 @@
-# Frontend (React + TypeScript + Vite + Tailwind)
+# Frontend de Jobly
 
-Esta carpeta está lista para crear la app. **Una sola persona** del equipo debe hacerlo y subirlo, para evitar conflictos.
+Aplicaci&oacute;n de demostraci&oacute;n construida con React, TypeScript, Vite y Tailwind CSS. Las pantallas usan datos locales de muestra; el frontend todav&iacute;a no consume la API ni ofrece autenticaci&oacute;n real.
 
-## 1. Crear la app (PowerShell, dentro de `frontend`)
+## Requisitos
 
-```powershell
-npm create vite@latest . -- --template react-ts
-```
+- Node.js LTS y npm.
 
-Si pregunta que la carpeta no está vacía, elige **Ignore files and continue**.
+## Desarrollo
 
-```powershell
-npm install
-npm install react-router-dom @tanstack/react-query lucide-react
-npm install -D tailwindcss @tailwindcss/vite
-```
-
-## 2. Configurar
-
-- Tailwind: colores, tipografía, radios y sombras salen de la sección 10 del *Manual de interfaz* (`docs/design/`).
-- Fuentes: Inter y Manrope.
-- Variables de entorno: copia `.env.example` como `.env.local`.
-
-## 3. Estructura sugerida de `src/`
-
-```
-src/
-  app/          rutas, layout, proveedores
-  pages/        Inicio, Empleos, Empresa, Sueldos, Entrevistas, Acceso
-  features/     jobs, companies, reviews, salaries, auth (componentes + hooks + llamadas a la API)
-  components/   botones, chips, tarjetas, buscador… (los del manual)
-  lib/          cliente HTTP, utilidades
-  styles/       estilos globales
-```
-
-## 4. Ejecutar
+Desde esta carpeta:
 
 ```powershell
-npm run dev    # http://localhost:5173
+npm ci
+npm run dev
 ```
 
-La app habla solo con el gateway (`VITE_API_URL`), nunca directo con los microservicios.
+Vite muestra la URL local, normalmente `http://localhost:5173`.
+
+## Comandos disponibles
+
+```powershell
+npm run lint
+npm run build
+```
+
+`lint` ejecuta ESLint. `build` comprueba TypeScript y genera el sitio est&aacute;tico en `dist/`.
+
+## Rutas
+
+| Ruta | Estado |
+|---|---|
+| `/` | Inicio con vacantes y empresas de muestra |
+| `/empleos` | Exploraci&oacute;n y detalle de vacantes de muestra |
+| `/guardados` | Pestañas de vacantes guardadas y postulaciones de demostración (almacenamiento local) |
+| `/alertas` | Activación local de alertas de demostración; no envía avisos |
+| `/empresas` | Buscador y listado de empresas de muestra |
+| `/empresas/:slug` | Perfil de empresa de muestra |
+| `/empresas/:slug/resenas` | Reseñas de muestra y formulario demostrativo en `/resenas/nueva` |
+| `/empresas/:slug/entrevistas` | Experiencias y preguntas de entrevista de muestra |
+| `/sueldos` y `/sueldos/:puesto` | Búsqueda y reportes salariales ficticios; formulario en `/sueldos/agregar` |
+| `/acceso` | Interfaz de inicio, registro y recuperaci&oacute;n; sin servicio de cuentas |
+| `/privacidad` | Aviso de prototipo con datos institucionales ficticios; sustituir antes de publicar |
+| `/terminos` | T&eacute;rminos de la versi&oacute;n prototipo |
+| `/ayuda` | Preguntas frecuentes del prototipo |
+| Cualquier ruta no reconocida | Página 404 con accesos a las secciones principales |
+
+El acceso y las postulaciones todav&iacute;a son demostraciones: el clic de postularse se registra solo en el navegador y no se env&iacute;a a la empresa. Las vacantes guardadas tambi&eacute;n usan almacenamiento local. No introduzcas datos personales reales. Antes de activar cuentas, CV o postulaciones reales, se deben conectar los servicios y revisar los documentos legales.
+
+## Variables de entorno
+
+`.env.example` incluye `VITE_API_URL` para una futura conexi&oacute;n con el gateway. Actualmente no hay llamadas del frontend a esa API.
+
+## Contenedor
+
+Desde la ra&iacute;z del repositorio, el frontend opcional se puede iniciar con:
+
+```powershell
+docker compose --profile web up --build
+```
+
+Luego abre `http://localhost:3000`.

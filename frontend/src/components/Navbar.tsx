@@ -80,13 +80,13 @@ export function Navbar() {
             )}
           </NavLink>
 
-          <button
-            type="button"
+          <Link
+            to="/alertas"
             aria-label="Notificaciones y alertas de empleo"
             className="w-11 h-11 inline-flex items-center justify-center text-ink hover:bg-field rounded-sm transition-colors"
           >
             <Bell size={20} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          </Link>
 
           <Link
             to="/acceso"

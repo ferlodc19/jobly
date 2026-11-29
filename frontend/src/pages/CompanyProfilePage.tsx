@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
 import { MOCK_JOBS } from '../data/mockJobs';
+import { MOCK_SALARIES } from '../data/mockInsights';
 import {
   formatCompactCount,
   formatSalaryRangeMXN,
@@ -30,6 +31,10 @@ const SUBRATING_LABELS = [
 
 function formatCompanyType(type?: string) {
   return type?.replace('Empresa ', '') ?? 'No especificado';
+}
+
+function salarySlug(value: string) {
+  return value.toLocaleLowerCase('es-MX').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 export function CompanyProfilePage() {
@@ -61,7 +66,10 @@ export function CompanyProfilePage() {
   );
   const reviewPath = `/empresas/${company.slug}/resenas`;
   const interviewPath = `/empresas/${company.slug}/entrevistas`;
-  const salaryPath = `/sueldos/ingeniero-de-software?empresa=${company.slug}`;
+  const companySalary = MOCK_SALARIES.find((salary) => salary.companyId === company.id);
+  const salaryPath = companySalary
+    ? `/sueldos/${salarySlug(companySalary.jobTitle)}?empresa=${company.slug}`
+    : '/sueldos';
 
   return (
     <main className="min-h-screen bg-field pb-16">
