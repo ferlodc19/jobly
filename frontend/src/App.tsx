@@ -5,8 +5,6 @@ import { HomePage } from './pages/HomePage';
 import { JobsPage } from './pages/JobsPage';
 import { SavedJobsPage } from './pages/SavedJobsPage';
 import { AccessPage } from './pages/AccessPage';
-import { CompaniesPage } from './pages/CompaniesPage';
-import { CompanyProfilePage } from './pages/CompanyProfilePage';
 import { SavedJobsProvider } from './context/SavedJobsContext';
 
 function ComingSoon({ title }: { title: string }) {
