@@ -34,6 +34,12 @@ services:
       timeout: 10s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   identity:
     build: ./backend/src/Services/Identity/Jobly.Identity.Api
     environment:
@@ -42,6 +48,11 @@ services:
       RabbitMQ__User: ${RABBITMQ_USER}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
       Jwt__Key: ${JWT_KEY}
+      Smtp__Host: mailpit
+      Smtp__Port: 1025
+      Smtp__FromAddress: no-reply@jobly.local
+      Smtp__FromName: Jobly
+      PasswordReset__FrontendUrl: http://localhost:3000/acceso
     ports:
       - "5101:8080"
     depends_on:
@@ -49,6 +60,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   companies:
     build:

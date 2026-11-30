@@ -8,21 +8,22 @@
 - Rutas con prefijo `/api/` y JSON en `camelCase`, compatible con los tipos TypeScript actuales.
 - Las listas usan paginación: `{ "items": [], "page": 1, "pageSize": 20, "total": 0 }`.
 - Los errores usan una respuesta uniforme: `{ "code": "validation_error", "message": "Revisa los datos enviados.", "fieldErrors": { "email": "El correo no es válido." } }`.
-- Nunca devolver ni registrar contraseñas. El equipo debe acordar el mecanismo de sesión y almacenamiento seguro antes de implementar autenticación.
+- Nunca devolver ni registrar contrasenas. La sesion se transporta en cookie HttpOnly; el frontend no la lee ni guarda el token en localStorage.
 
 ## Identity — acceso y cuentas
 
 | Método y ruta propuesta | Uso | Entrada principal |
 |---|---|---|
-| `POST /api/identity/register` | Crear cuenta | `name`, `email`, `password`, aceptación/versiones de privacidad y términos |
-| `POST /api/identity/login` | Iniciar sesión | `email`, `password` |
-| `POST /api/identity/password/forgot` | Solicitar recuperación | `email`; responder igual exista o no la cuenta |
-| `POST /api/identity/password/reset` | Cambiar contraseña con token | `token`, `newPassword` |
-| `GET /api/identity/me` | Consultar sesión actual | Sin cuerpo |
+| `POST /api/identity/register` | Crear cuenta | `name`, `email`, `password`, `legalConsent` |
+| `POST /api/identity/login` | Verificar credenciales e iniciar sesion | `email`, `password` |
+| `POST /api/identity/password/forgot` | Solicitar recuperacion por correo | `email`; siempre responde `200` generico |
+| `POST /api/identity/password/reset` | Cambiar contrasena con token | `token`, `newPassword`; token de un uso y 20 minutos |
+| `GET /api/identity/me` | Consultar sesion actual | Cookie de sesion |
+| `POST /api/identity/logout` | Cerrar sesion y revocar el token | Sin cuerpo |
 
-Respuestas esperadas: `201` al registrar, `200` al iniciar sesión/consultar perfil y `202` al solicitar recuperación. No incluir contraseñas en respuestas. Transporte de sesión (cookie segura o token) queda pendiente de acuerdo del equipo; no guardar credenciales o tokens en `localStorage`.
+Registro devuelve `201`; login devuelve `200` si la contrasena coincide y `401` con un mensaje generico si no coincide. Registro e inicio de sesion emiten la cookie `jobly.session` con flags HttpOnly, Secure y SameSite=Lax y vencimiento de siete dias. MySQL guarda solo el SHA-256 del token en `sesiones_usuario`; `/me` valida la sesion y `/logout` la revoca. Las respuestas contienen solo `id`, `name` y `email`. El hash de la contrasena se genera con `PasswordHasher<Account>` (Identity V3, PBKDF2 con 210,000 iteraciones). Los perfiles de muestra tienen el hash `NULL` y no pueden iniciar sesion. El cliente usa `credentials: include`; no debe intentar leer la cookie ni guardar el token en `localStorage`.
+`password/forgot` devuelve siempre el mismo `200` para evitar revelar si el correo tiene cuenta; el enlace se entrega por SMTP local Mailpit. El token aleatorio de 32 bytes solo se incluye en el enlace y nunca en la respuesta HTTP ni en los logs. `password/reset` compara SHA-256, marca `usado_en`, cambia el hash de contrasena e invalida todas las sesiones activas del usuario en una transaccion.
 
-## Companies — listado y perfil
 
 | Metodo y ruta implementados | Uso | Parametros |
 |---|---|---|

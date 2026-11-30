@@ -73,7 +73,7 @@ Edita `.env` y define contraseñas propias antes de levantar los servicios. Desp
 docker compose up --build
 ```
 
-El Compose inicia MySQL 8.0, RabbitMQ, los cinco servicios, el gateway y sus dependencias. Las comprobaciones disponibles son:
+El Compose inicia MySQL 8.0, RabbitMQ, Mailpit, los servicios de backend, el gateway y sus dependencias. Mailpit captura en local los mensajes SMTP de recuperacion de contrasena; no los envia a correo externo. Las comprobaciones disponibles son:
 
 | Servicio | Dirección |
 |---|---|
@@ -82,6 +82,7 @@ El Compose inicia MySQL 8.0, RabbitMQ, los cinco servicios, el gateway y sus dep
 | Listado de vacantes | http://localhost:5000/api/jobs |
 | Prueba del servicio Jobs a través del gateway | http://localhost:5000/api/jobs/ping |
 | Panel de RabbitMQ | http://localhost:15672 |
+| Bandeja de Mailpit | http://localhost:8025 |
 
 El frontend en contenedor es opcional y se activa con el perfil `web`:
 
@@ -110,8 +111,8 @@ Ejecuta Companies, Jobs y el gateway en terminales separadas. Companies y Jobs r
 
 - El gateway enruta `/api/identity`, `/api/companies`, `/api/jobs`, `/api/reviews` y `/api/salaries` a sus servicios.
 - Companies y Jobs consultan MySQL 8.0 en modo de solo lectura. Jobs obtiene los resumenes de empresas mediante el API de Companies.
-- Identity, Reviews y Salaries siguen limitados a salud y ping; login, guardados autenticados, JWT, RabbitMQ y operaciones de escritura estan pendientes.
-- El inicio, empleos y empresas consumen sus servicios HTTP para vacantes y empresas; guardados, acceso, resenas, sueldos y otras secciones aun usan datos de muestra.
+- Identity ofrece registro, login, sesion con cookie HttpOnly, consulta y cierre de sesion, y recuperacion/cambio de contrasena con correo local en Mailpit. Reviews y Salaries siguen limitados a salud y ping; JWT, RabbitMQ y operaciones de escritura para otras funciones siguen pendientes.
+- Inicio, empleos y empresas consumen sus servicios HTTP para vacantes y empresas; acceso usa Identity. Guardados, postulaciones, resenas, sueldos y otras secciones aun incluyen datos locales o de muestra.
 
 ## Documentación
 

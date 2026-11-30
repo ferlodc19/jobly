@@ -1,10 +1,23 @@
+import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Bookmark, Bell, CircleUser } from 'lucide-react';
 import { Logo } from './Logo';
 import { useSavedJobs } from '../context/useSavedJobs';
+import { useAuth } from '../context/useAuth';
 
 export function Navbar() {
   const { savedIds } = useSavedJobs();
+  const { account, logout } = useAuth();
+  const [logoutError, setLogoutError] = useState('');
+
+  async function handleLogout() {
+    setLogoutError('');
+    try {
+      await logout();
+    } catch {
+      setLogoutError('No se pudo cerrar la sesión. Intenta de nuevo.');
+    }
+  }
 
   const navItems = [
     { to: '/', label: 'Inicio', end: true },
@@ -88,13 +101,37 @@ export function Navbar() {
             <Bell size={20} strokeWidth={1.8} aria-hidden="true" />
           </Link>
 
-          <Link
-            to="/acceso"
-            aria-label="Cuenta e inicio de sesión"
-            className="w-11 h-11 inline-flex items-center justify-center text-ink hover:bg-field rounded-sm transition-colors"
-          >
-            <CircleUser size={22} strokeWidth={1.8} aria-hidden="true" />
-          </Link>
+          {account ? (
+            <details className="relative">
+              <summary
+                aria-label={`Cuenta de ${account.name}`}
+                title={account.name}
+                className="w-11 h-11 inline-flex cursor-pointer list-none items-center justify-center rounded-sm text-ink transition-colors hover:bg-field [&::-webkit-details-marker]:hidden"
+              >
+                <CircleUser size={22} strokeWidth={1.8} aria-hidden="true" />
+              </summary>
+              <div className="absolute right-0 top-12 z-40 w-64 rounded-lg border border-line bg-white p-4 shadow-card">
+                <p className="truncate text-sm font-semibold text-ink">{account.name}</p>
+                <p className="mt-1 truncate text-xs text-ink-2">{account.email}</p>
+                {logoutError && <p className="mt-2 text-xs text-red-700" role="alert">{logoutError}</p>}
+                <button
+                  type="button"
+                  onClick={() => { void handleLogout(); }}
+                  className="mt-4 min-h-10 w-full rounded-md border border-line px-3 text-sm font-semibold text-ink hover:bg-field"
+                >
+                  Cerrar sesion
+                </button>
+              </div>
+            </details>
+          ) : (
+            <Link
+              to="/acceso"
+              aria-label="Cuenta e inicio de sesion"
+              className="w-11 h-11 inline-flex items-center justify-center text-ink hover:bg-field rounded-sm transition-colors"
+            >
+              <CircleUser size={22} strokeWidth={1.8} aria-hidden="true" />
+            </Link>
+          )}
         </div>
       </div>
 

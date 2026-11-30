@@ -15,6 +15,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { SavedJobsProvider } from './context/SavedJobsContext';
 import { ApplicationsProvider } from './context/ApplicationsContext';
+import { AuthProvider } from './context/AuthProvider';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -63,8 +64,10 @@ export function App() {
     <ApplicationsProvider>
       <SavedJobsProvider>
         <BrowserRouter>
-          <ScrollToTop />
-          <AppLayout />
+          <AuthProvider>
+            <ScrollToTop />
+            <AppLayout />
+          </AuthProvider>
         </BrowserRouter>
       </SavedJobsProvider>
     </ApplicationsProvider>
