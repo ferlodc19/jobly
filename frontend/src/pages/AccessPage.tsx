@@ -1,30 +1,82 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../context/useAuth';
+import { ApiError } from '../services/apiClient';
+import { authApi } from '../services/authApi';
 
-type AccessMode = 'login' | 'register' | 'recover';
+type AccessMode = 'login' | 'register' | 'recover' | 'reset';
 
 export function AccessPage() {
-  const [mode, setMode] = useState<AccessMode>('login');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [resetToken, setResetToken] = useState(() => searchParams.get('token') ?? '');
+  const [mode, setMode] = useState<AccessMode>(() => searchParams.has('token') ? 'reset' : 'login');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [notice, setNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { login, register, resetPassword } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (searchParams.has('token')) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   function changeMode(nextMode: AccessMode) {
     setMode(nextMode);
     setNotice('');
+    if (nextMode !== 'reset') setResetToken('');
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mode === 'recover') {
-      setNotice('La recuperación de contraseña estará disponible cuando conectemos el servicio de cuentas.');
-      return;
+    const formData = new FormData(event.currentTarget);
+    setNotice('');
+    setIsSubmitting(true);
+    try {
+      if (mode === 'recover') {
+        const result = await authApi.forgotPassword({ email: String(formData.get('email') ?? '') });
+        setNotice(result.message);
+        return;
+      }
+
+      if (mode === 'reset') {
+        const newPassword = String(formData.get('newPassword') ?? '');
+        const confirmPassword = String(formData.get('confirmPassword') ?? '');
+        if (!resetToken) {
+          setNotice('El enlace no es v\u00e1lido o ya venci\u00f3. Solicita uno nuevo.');
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          setNotice('Las contrase\u00f1as no coinciden.');
+          return;
+        }
+        await resetPassword({ token: resetToken, newPassword });
+        setResetToken('');
+        setMode('login');
+        setNotice('Tu contrase\u00f1a se actualiz\u00f3. Inicia sesi\u00f3n con la nueva contrase\u00f1a.');
+        return;
+      }
+
+      if (mode === 'register') {
+        await register({
+          name: String(formData.get('name') ?? ''),
+          email: String(formData.get('email') ?? ''),
+          password: String(formData.get('password') ?? ''),
+          legalConsent: formData.get('legal-consent') === 'on',
+        });
+      } else {
+        await login({
+          email: String(formData.get('email') ?? ''),
+          password: String(formData.get('password') ?? ''),
+        });
+      }
+      navigate('/', { replace: true });
+    } catch (error) {
+      setNotice(error instanceof ApiError ? error.message : 'No se pudo completar la solicitud. Intenta de nuevo.');
+    } finally {
+      setIsSubmitting(false);
     }
-    setNotice(
-      mode === 'login'
-        ? 'El inicio de sesión estará disponible cuando conectemos el servicio de cuentas.'
-        : 'El registro estará disponible cuando conectemos el servicio de cuentas.'
-    );
   }
 
   function handleGoogleAccess() {
@@ -37,12 +89,13 @@ export function AccessPage() {
 
   const isRegistering = mode === 'register';
   const isRecovering = mode === 'recover';
+  const isResetting = mode === 'reset';
 
   return (
-    <main className="relative flex min-h-[calc(100vh-9rem)] items-center justify-center bg-field px-4 py-10 sm:px-6">
+    <main className="relative flex min-h-[calc(100vh-9rem)] flex-col items-center bg-field px-4 pb-10 pt-4 sm:justify-center sm:px-6 sm:py-10">
       <Link
         to="/"
-        className="absolute left-4 top-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-ink-2 hover:text-green-700 sm:left-8 sm:top-7"
+        className="mb-4 inline-flex min-h-10 self-start items-center gap-2 text-sm font-semibold text-ink-2 hover:text-green-700 sm:absolute sm:left-8 sm:top-7 sm:mb-0"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Volver al inicio
@@ -51,17 +104,19 @@ export function AccessPage() {
       <div className="w-full max-w-[440px]">
         <section className="rounded-xl border border-line bg-white p-6 shadow-card sm:p-8">
           <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">
-            {isRecovering ? 'Recupera tu contrase\u00f1a' : isRegistering ? '\u00danete a Jobly' : 'Bienvenido de nuevo'}
+            {isResetting ? 'Crea una nueva contrase\u00f1a' : isRecovering ? 'Recupera tu contrase\u00f1a' : isRegistering ? '\u00danete a Jobly' : 'Bienvenido de nuevo'}
           </h1>
           <p className="mt-1 text-sm text-ink-2">
-            {isRecovering
-              ? 'Escribe el correo asociado a tu cuenta y te enviaremos instrucciones.'
-              : isRegistering
-                ? 'Crea una cuenta para guardar empleos y seguir empresas.'
-                : 'Inicia sesi\u00f3n para continuar con tu b\u00fasqueda de empleo.'}
+            {isResetting
+              ? 'Elige una nueva contrase\u00f1a para tu cuenta.'
+              : isRecovering
+                ? 'Escribe el correo asociado a tu cuenta y te enviaremos instrucciones.'
+                : isRegistering
+                  ? 'Crea una cuenta para guardar empleos y seguir empresas.'
+                  : 'Inicia sesi\u00f3n para continuar con tu b\u00fasqueda de empleo.'}
           </p>
 
-          {!isRecovering && <div className="mt-6 grid grid-cols-2 rounded-lg bg-field p-1" role="group" aria-label="Tipo de acceso">
+          {!isRecovering && !isResetting && <div className="mt-6 grid grid-cols-2 rounded-lg bg-field p-1" role="group" aria-label="Tipo de acceso">
             <button
               type="button"
               aria-pressed={!isRegistering}
@@ -84,7 +139,7 @@ export function AccessPage() {
             </button>
           </div>}
 
-          {!isRecovering && <div className="mt-6">
+          {!isRecovering && !isResetting && <div className="mt-6">
             <button
               type="button"
               onClick={handleGoogleAccess}
@@ -112,13 +167,17 @@ export function AccessPage() {
             </button>
           </div>}
 
-          {!isRecovering && <div className="my-5 flex items-center gap-3 text-xs text-ink-3" aria-hidden="true">
+          {!isRecovering && !isResetting && <div className="my-5 flex items-center gap-3 text-xs text-ink-3" aria-hidden="true">
             <span className="h-px flex-1 bg-line" />
             <span>o</span>
             <span className="h-px flex-1 bg-line" />
           </div>}
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form
+            className={`space-y-4 ${isRecovering || isResetting ? 'mt-4' : ''}`}
+            onSubmit={handleSubmit}
+            aria-busy={isSubmitting}
+          >
             {isRegistering && (
               <div>
                 <label htmlFor="access-name" className="mb-1.5 block text-sm font-semibold text-ink">
@@ -137,6 +196,7 @@ export function AccessPage() {
               </div>
             )}
 
+            {!isResetting && (
             <div>
               <label htmlFor="access-email" className="mb-1.5 block text-sm font-semibold text-ink">
                 Correo electrónico
@@ -152,17 +212,18 @@ export function AccessPage() {
                 className="h-11 w-full rounded-lg border border-line-strong px-3.5 text-sm text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-green-700 focus:ring-2 focus:ring-green-700/15"
               />
             </div>
+            )}
 
             {!isRecovering && <div>
               <label htmlFor="access-password" className="mb-1.5 block text-sm font-semibold text-ink">
-                Contraseña
+                {isResetting ? 'Nueva contrase\u00f1a' : 'Contrase\u00f1a'}
               </label>
               <div className="relative">
                 <input
                   id="access-password"
-                  name="password"
+                  name={isResetting ? 'newPassword' : 'password'}
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete={isRegistering ? 'new-password' : 'current-password'}
+                  autoComplete={isRegistering || isResetting ? 'new-password' : 'current-password'}
                   required
                   minLength={8}
                   maxLength={128}
@@ -186,6 +247,39 @@ export function AccessPage() {
                 <p className="mt-1.5 text-xs text-ink-3">Usa al menos 8 caracteres.</p>
               )}
             </div>}
+
+            {isResetting && (
+              <div>
+                <label htmlFor="access-confirm-password" className="mb-1.5 block text-sm font-semibold text-ink">
+                  {'Confirma la nueva contrase\u00f1a'}
+                </label>
+                <div className="relative">
+                  <input
+                    id="access-confirm-password"
+                    name="confirmPassword"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    placeholder={'Repite la nueva contrase\u00f1a'}
+                    className="h-11 w-full rounded-lg border border-line-strong px-3.5 pr-12 text-sm text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-green-700 focus:ring-2 focus:ring-green-700/15"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((visible) => !visible)}
+                    aria-label={showConfirmPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'}
+                    className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-ink-3 hover:text-ink"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {mode === 'login' && (
               <div className="-mt-2 flex justify-end">
@@ -213,14 +307,15 @@ export function AccessPage() {
 
             <button
               type="submit"
-              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-black px-4 text-sm font-semibold text-white transition-colors hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+              disabled={isSubmitting}
+              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-black px-4 text-sm font-semibold text-white transition-colors hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 disabled:cursor-wait disabled:opacity-70"
             >
-              {isRecovering ? 'Enviar instrucciones' : isRegistering ? 'Crear cuenta' : 'Iniciar sesi\u00f3n'}
+              {isSubmitting ? 'Procesando...' : isResetting ? 'Guardar nueva contrase\u00f1a' : isRecovering ? 'Enviar instrucciones' : isRegistering ? 'Crear cuenta' : 'Iniciar sesi\u00f3n'}
             </button>
           </form>
 
-          {isRecovering && (
-            <button type="button" onClick={() => { setMode('login'); setNotice(''); }} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm font-semibold text-green-700 hover:underline">
+          {(isRecovering || isResetting) && (
+            <button type="button" onClick={() => changeMode('login')} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm font-semibold text-green-700 hover:underline">
               Volver a iniciar sesi&#243;n
             </button>
           )}
@@ -235,9 +330,6 @@ export function AccessPage() {
             </p>
           )}
 
-          {!isRecovering && <p className="mt-5 border-t border-line pt-4 text-center text-xs leading-5 text-ink-3">
-            El acceso y el registro todavía no están conectados a un servicio de cuentas.
-          </p>}
         </section>
       </div>
     </main>

@@ -13,8 +13,33 @@ CREATE TABLE usuarios (
   id VARCHAR(36) PRIMARY KEY,
   correo VARCHAR(255) NOT NULL UNIQUE,
   nombre VARCHAR(150) NULL,
+  hash_contrasena VARCHAR(512) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  aviso_privacidad_version VARCHAR(32) NULL,
+  terminos_version VARCHAR(32) NULL,
+  consentimiento_legal_en DATETIME NULL,
   habilidades JSON NULL COMMENT 'Ej. ["JavaScript", "Java", "Programación de software"]',
   creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE sesiones_usuario (
+  token_hash BINARY(32) PRIMARY KEY,
+  usuario_id VARCHAR(36) NOT NULL,
+  creada_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expira_en TIMESTAMP NOT NULL,
+  CONSTRAINT fk_sesiones_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  INDEX idx_sesiones_usuario_expira (usuario_id, expira_en),
+  INDEX idx_sesiones_expira (expira_en)
+) ENGINE=InnoDB;
+
+CREATE TABLE tokens_recuperacion_contrasena (
+  token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  usuario_id VARCHAR(36) NOT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expira_en DATETIME NOT NULL,
+  usado_en DATETIME NULL,
+  CONSTRAINT fk_tokens_recuperacion_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  INDEX idx_tokens_recuperacion_usuario_estado (usuario_id, usado_en, expira_en),
+  INDEX idx_tokens_recuperacion_expira (expira_en)
 ) ENGINE=InnoDB;
 
 -- =========================================================

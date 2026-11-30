@@ -19,7 +19,7 @@ function InformationLayout({
         <p className="text-sm font-semibold text-[#0A7A33]">{eyebrow}</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#181A1D]">{title}</h1>
         <p className="mt-2 text-sm text-ink-3">
-          Proyecto acad&eacute;mico de demostraci&oacute;n &middot; Actualizado el 28 de noviembre de 2026
+          Proyecto acad&eacute;mico de demostraci&oacute;n &middot; Actualizado el 30 de noviembre de 2026
         </p>
         <div className="mt-8 space-y-7 text-[15px] leading-7 text-[#181A1D]">{children}</div>
         <Link to="/" className="mt-9 inline-flex min-h-10 items-center font-semibold text-[#0A7A33] hover:underline">
@@ -64,7 +64,7 @@ export function PrivacyPage() {
       <Section title="2. Datos personales tratados">
         <p>En la versi&oacute;n prototipo que describe este aviso:</p>
         <ul className="mt-2 list-disc space-y-2 pl-6">
-          <li>La pantalla de acceso muestra campos de nombre, correo y contrase&ntilde;a. El formulario no env&iacute;a esos valores a un servidor ni los guarda; el inicio de sesi&oacute;n, el registro y la recuperaci&oacute;n de contrase&ntilde;a no est&aacute;n conectados.</li>
+          <li>Al crear una cuenta, Jobly recibe nombre, correo electr&oacute;nico y contrase&ntilde;a mediante su API. La contrase&ntilde;a se procesa con un algoritmo de hash adaptativo antes de guardarse; no se conserva en texto legible. Al iniciar sesi&oacute;n, la contrase&ntilde;a se compara con ese hash.</li>
           <li>Las vacantes guardadas se representan mediante identificadores de ejemplo en el almacenamiento local del navegador, bajo la clave <code className="rounded bg-field px-1.5 py-0.5 text-sm">jobly_saved_job_ids</code>. La lista permanece en ese navegador hasta que se quite una vacante o se borren los datos del sitio.</li>
           <li>La interfaz carga las fuentes Inter y Manrope desde Google Fonts. Para atender esa solicitud, el navegador se conecta a <code className="rounded bg-field px-1.5 py-0.5 text-sm">fonts.googleapis.com</code> y <code className="rounded bg-field px-1.5 py-0.5 text-sm">fonts.gstatic.com</code>, que podr&iacute;an recibir datos t&eacute;cnicos de conexi&oacute;n. Consulta la <a className="font-semibold text-[#0A7A33] underline" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">pol&iacute;tica de privacidad de Google</a>.</li>
           <li>Los datos de vacantes, empresas, rese&ntilde;as, sueldos y entrevistas que muestra la aplicaci&oacute;n son datos de muestra, no informaci&oacute;n enviada por personas usuarias.</li>
@@ -73,15 +73,15 @@ export function PrivacyPage() {
       </Section>
 
       <Section title="3. Finalidades y consentimiento">
-        <p>El almacenamiento local se usa para recordar las vacantes que se guardan en el mismo navegador. Los campos de acceso y registro sirven solo para demostrar la interfaz: no se usan para crear cuentas ni para enviar mensajes. Si en una versi&oacute;n futura se conectan cuentas, postulaciones, anal&iacute;ticas u otras funciones, este aviso deber&aacute; actualizarse y mostrarse antes de recabar datos para esas finalidades.</p>
+        <p>El nombre y el correo se usan para crear y administrar la cuenta; la contrase&ntilde;a se usa para verificar el acceso. El registro requiere aceptar este aviso y los T&eacute;rminos. Las vacantes guardadas contin&uacute;an almacen&aacute;ndose localmente en este prototipo. El registro, el acceso y la recuperaci&oacute;n de contrase&ntilde;a se comunican con Identity; el acceso con Google sigue sin estar habilitado.</p>
       </Section>
 
       <Section title="4. Transferencias y proveedores">
-        <p>El prototipo no transmite a Jobly los datos escritos en el formulario ni la lista local de vacantes. La solicitud de fuentes web se dirige a Google Fonts, como se explica arriba. La infraestructura de alojamiento puede generar registros t&eacute;cnicos de acceso seg&uacute;n su configuraci&oacute;n; el proveedor y sus condiciones deber&aacute;n identificarse antes de un despliegue p&uacute;blico.</p>
+        <p>Los datos de cuenta se transmiten al API Gateway y al servicio Identity del prototipo, que los almacena en la base MySQL del proyecto. La contrase&ntilde;a se guarda como hash y la sesi&oacute;n utiliza una cookie HttpOnly; MySQL conserva solo el hash del identificador de sesi&oacute;n. Los correos de recuperaci&oacute;n se capturan localmente en Mailpit para desarrollo y no se env&iacute;an a una direcci&oacute;n externa. La solicitud de fuentes web se dirige a Google Fonts, como se explica arriba. Este proyecto acad&eacute;mico no est&aacute; desplegado como servicio comercial.</p>
       </Section>
 
       <Section title="5. Conservaci&oacute;n y opciones para limitar el uso">
-        <p>La lista de vacantes guardadas se conserva en el navegador hasta que la persona la elimine desde la interfaz o borre el almacenamiento del sitio. Los datos escritos en los campos de acceso no se conservan por esta aplicaci&oacute;n. La persona usuaria puede bloquear la carga de fuentes externas desde su navegador; la tipograf&iacute;a alternativa del sistema seguir&aacute; disponible.</p>
+        <p>La cuenta y su hash de contrase&ntilde;a permanecen en la base del prototipo hasta que el equipo elimine los datos o atienda una solicitud de cancelaci&oacute;n. La sesi&oacute;n vence a los siete d&iacute;as o puede cerrarse desde el men&uacute; de cuenta. Los tokens de restablecimiento vencen en veinte minutos y solo pueden usarse una vez. Las vacantes guardadas permanecen en el navegador hasta quitarlas o borrar los datos del sitio. La persona usuaria puede bloquear las fuentes externas desde su navegador.</p>
       </Section>
 
       <Section title="6. Derechos ARCO y procedimiento de atenci&oacute;n">
@@ -90,7 +90,7 @@ export function PrivacyPage() {
       </Section>
 
       <Section title="7. Seguridad y cambios al aviso">
-        <p>El proyecto aplicar&aacute; medidas razonables para proteger los datos que llegue a tratar. Si cambia el tratamiento, se publicar&aacute; una nueva versi&oacute;n en esta p&aacute;gina y se informar&aacute; a las personas usuarias por el medio disponible antes de usar nuevas finalidades. Este texto toma como referencia la <a className="font-semibold text-[#0A7A33] underline" href="https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf" target="_blank" rel="noreferrer">Ley Federal de Protecci&oacute;n de Datos Personales en Posesi&oacute;n de los Particulares</a>.</p>
+        <p>El proyecto aplica medidas t&eacute;cnicas para proteger las credenciales y sesiones, como hash adaptativo de contrase&ntilde;as, tokens de sesi&oacute;n aleatorios guardados en forma de hash y cookies HttpOnly. Si cambia el tratamiento, se publicar&aacute; una nueva versi&oacute;n en esta p&aacute;gina y se informar&aacute; a las personas usuarias por el medio disponible antes de usar nuevas finalidades. Este texto toma como referencia la <a className="font-semibold text-[#0A7A33] underline" href="https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf" target="_blank" rel="noreferrer">Ley Federal de Protecci&oacute;n de Datos Personales en Posesi&oacute;n de los Particulares</a>.</p>
       </Section>
     </InformationLayout>
   );
@@ -113,7 +113,7 @@ export function TermsPage() {
       </Section>
 
       <Section title="3. Cuentas, acceso y vacantes guardadas">
-        <p>El inicio de sesi&oacute;n, el registro, la recuperaci&oacute;n de contrase&ntilde;a y el acceso con Google son demostraciones visuales que no est&aacute;n conectadas a un servicio de cuentas. No introduzcas contrase&ntilde;as reales. Las vacantes guardadas se almacenan solo en el navegador actual y pueden desaparecer si se borran los datos del sitio.</p>
+        <p>El registro, el inicio de sesi&oacute;n y la recuperaci&oacute;n de contrase&ntilde;a se conectan al backend local del prototipo. La recuperaci&oacute;n env&iacute;a un enlace a Mailpit, disponible solo durante el desarrollo en <code className="rounded bg-field px-1.5 py-0.5 text-sm">http://localhost:8025</code>; no se entrega a servicios de correo externos. El acceso con Google sigue siendo una demostraci&oacute;n visual. Las vacantes guardadas se conservan solo en el navegador actual.</p>
       </Section>
 
       <Section title="4. Uso permitido">
@@ -141,7 +141,7 @@ export function HelpPage() {
       <FictionalDataNotice />
 
       <Section title={<span>&iquest;Puedo iniciar sesi&oacute;n o crear una cuenta?</span>}>
-        <p>Todav&iacute;a no. La pantalla <Link to="/acceso" className="font-semibold text-[#0A7A33] underline">Acceso</Link> es una demostraci&oacute;n visual; no env&iacute;a ni guarda las credenciales que escribas. No uses una contrase&ntilde;a real.</p>
+        <p>S&iacute;. El registro, el inicio de sesi&oacute;n y la recuperaci&oacute;n funcionan contra el backend local del prototipo. Las contrase&ntilde;as se guardan como hashes y los correos de recuperaci&oacute;n se capturan en Mailpit en <code className="rounded bg-field px-1.5 py-0.5 text-sm">http://localhost:8025</code>. Usa una contrase&ntilde;a de prueba que no reutilices en otros sitios. El acceso con Google sigue sin estar conectado.</p>
       </Section>
 
       <Section title={<span>&iquest;C&oacute;mo funcionan las vacantes guardadas?</span>}>
