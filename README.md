@@ -6,11 +6,14 @@ Jobly es un prototipo de plataforma de empleo. Reúne una interfaz para explorar
 
 ## Funcionalidades actuales
 
-- Inicio y exploración de empleos, con datos de muestra.
-- Guardado de vacantes en el navegador.
-- Listado de empresas y páginas de perfil.
-- Pantalla de acceso en desarrollo.
-- Secciones de reseñas, entrevistas y sueldos marcadas como próximas.
+- Inicio, búsqueda de empleos, detalle de vacantes y empleos guardados, con datos de muestra.
+- Pestañas para vacantes guardadas y postulaciones de demostración; ambas se conservan en el navegador y no se envían a empresas.
+- Listado de empresas, perfiles, reseñas y experiencias de entrevistas con datos de muestra.
+- Consulta de sueldos y alertas como demostraciones locales.
+- Pantallas de inicio de sesión, registro y recuperación sin autenticación conectada.
+- Páginas de privacidad, términos, ayuda y una página 404.
+
+El frontend todavía no consume el gateway. No ingreses contraseñas ni datos personales reales en las pantallas de demostración.
 
 ## Tecnologías
 
@@ -114,3 +117,4 @@ Los servicios restantes se pueden ejecutar con `dotnet run` usando sus proyectos
 - [Flujo de trabajo con Git](docs/flujo-de-trabajo.md)
 - [Diseño de interfaz](docs/design/README.md)
 - [Base de datos](database/README.md)
+- [Propuesta de contrato API para frontend](docs/contrato-api-frontend-propuesto.md)

@@ -222,7 +222,9 @@ export function formatCurrencyMXN(amount: number): string {
   return `$${Math.round(amount).toLocaleString('es-MX')}`;
 }
 
-export function formatSalaryRangeMXN(min: number, max: number): string {
+export function formatSalaryRangeMXN(min: number | null, max: number | null): string {
+  if (min === null) return max === null ? 'Sueldo no especificado' : `Hasta ${formatCurrencyMXN(max)}`;
+  if (max === null) return `Desde ${formatCurrencyMXN(min)}`;
   return `${formatCurrencyMXN(min)} - ${formatCurrencyMXN(max)}`;
 }
 

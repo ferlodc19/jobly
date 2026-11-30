@@ -72,10 +72,10 @@ export interface Job {
   location: string;
   remote: boolean;
   modality: WorkModality;
-  schedule: WorkSchedule;
-  experienceLevel: ExperienceLevel;
-  salaryMin: number;
-  salaryMax: number;
+  schedule: WorkSchedule | null;
+  experienceLevel: ExperienceLevel | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
   salarySource: SalarySource;
   quickApply: boolean;
   applyMethod: ApplyMethod;
@@ -88,6 +88,17 @@ export interface Job {
   expiresAt?: string;
   status: JobStatus;
   questions?: JobQuestion[];
+}
+
+export interface JobWithCompanyMeta extends Job {
+  companySlug?: string;
+  companyInitials: string;
+  companyBadgeBg: string;
+  companyBadgeText: string;
+  companySize: string;
+  companySector: string;
+  companyHq: string;
+  postedShortLabel: string;
 }
 
 export interface Review {

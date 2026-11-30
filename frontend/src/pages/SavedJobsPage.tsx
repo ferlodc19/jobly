@@ -6,14 +6,7 @@ import { MOCK_JOBS } from '../data/mockJobs';
 import { useApplications } from '../context/useApplications';
 import { useSavedJobs } from '../context/useSavedJobs';
 import type { ApplicationStatus } from '../types/jobly';
-
-function formatCurrencyMXN(amount: number): string {
-  return new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency: 'MXN',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+import { formatSalaryRangeMXN } from '../services/mockData';
 
 function formatModality(modality: string) {
   if (modality === 'hibrido') return 'Híbrido';
@@ -137,7 +130,7 @@ export function SavedJobsPage() {
                           <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" aria-hidden="true" />{job.location} · {formatModality(job.modality)}</span>
                           <span className="inline-flex items-center gap-1.5"><BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />{job.postedShortLabel}</span>
                         </div>
-                        <p className="mt-4 text-[15px] font-semibold text-ink">{formatCurrencyMXN(job.salaryMin)} – {formatCurrencyMXN(job.salaryMax)} <span className="font-normal text-ink-2">/ mes</span></p>
+                        <p className="mt-4 text-[15px] font-semibold text-ink">{formatSalaryRangeMXN(job.salaryMin, job.salaryMax)} <span className="font-normal text-ink-2">/ mes</span></p>
                         <div className="mt-5 border-t border-line pt-4">
                           <Link to={`/empleos?id=${job.id}`} className="inline-flex min-h-7 items-center gap-2 text-[15px] font-semibold text-green-700 hover:underline">Ver vacante <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
                         </div>

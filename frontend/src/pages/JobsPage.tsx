@@ -15,23 +15,18 @@ import {
 import { MOCK_JOBS, type JobWithCompanyMeta } from '../data/mockJobs';
 import { MOCK_COMPANIES } from '../services/mockData';
 import type { WorkModality } from '../types/jobly';
+import { formatSalaryRangeMXN } from '../services/mockData';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useApplications } from '../context/useApplications';
 
-function formatCurrencyMXN(amount: number): string {
-  return new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency: 'MXN',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
 function formatSalaryLine(job: JobWithCompanyMeta): string {
+  const range = formatSalaryRangeMXN(job.salaryMin, job.salaryMax);
+  if (job.salaryMin === null && job.salaryMax === null) return range;
   const sourceLabel =
     job.salarySource === 'employer'
       ? '(Proporcionado por el empleador)'
       : '(Estimación de Jobly)';
-  return `${formatCurrencyMXN(job.salaryMin)} - ${formatCurrencyMXN(job.salaryMax)} ${sourceLabel}`;
+  return `${range} ${sourceLabel}`;
 }
 
 export function JobsPage() {
@@ -85,6 +80,10 @@ export function JobsPage() {
   );
 
   function handleApply(job: JobWithCompanyMeta) {
+    if (job.applyMethod === 'external' && job.externalUrl) {
+      window.open(job.externalUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     applyToJob(job.id, job.applyMethod);
   }
 
@@ -389,9 +388,11 @@ export function JobsPage() {
                       >
                         <Zap className="h-4 w-4 fill-white" />
                         <span>
-                          {activeJob.quickApply
-                            ? 'Candidatura rápida'
-                            : 'Postularme ahora'}
+                          {activeJob.applyMethod === 'external'
+                            ? 'Continuar en sitio de empresa'
+                            : activeJob.quickApply
+                              ? 'Candidatura rápida'
+                              : 'Postularme ahora'}
                         </span>
                       </button>
                     )}
@@ -531,7 +532,7 @@ export function JobsPage() {
                   </div>
 
                   <Link
-                    to={activeCompany ? `/empresas/${activeCompany.slug}` : '/empresas'}
+                    to={activeJob.companySlug ? `/empresas/${activeJob.companySlug}` : activeCompany ? `/empresas/${activeCompany.slug}` : '/empresas'}
                     className="mt-5 inline-block text-[13px] font-bold text-green-700 underline hover:text-green-800"
                   >
                     Ver perfil, reseñas y sueldos

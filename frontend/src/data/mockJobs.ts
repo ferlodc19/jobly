@@ -1,14 +1,5 @@
-import type { Job } from '../types/jobly';
-
-export interface JobWithCompanyMeta extends Job {
-  companyInitials: string;
-  companyBadgeBg: string;
-  companyBadgeText: string;
-  companySize: string;
-  companySector: string;
-  companyHq: string;
-  postedShortLabel: string;
-}
+import type { JobWithCompanyMeta } from '../types/jobly';
+export type { JobWithCompanyMeta } from '../types/jobly';
 
 export const MOCK_JOBS: JobWithCompanyMeta[] = [
   {

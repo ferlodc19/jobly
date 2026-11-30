@@ -49,7 +49,7 @@ El acceso y las postulaciones todav&iacute;a son demostraciones: el clic de post
 
 ## Variables de entorno
 
-`.env.example` incluye `VITE_API_URL` para una futura conexi&oacute;n con el gateway. Actualmente no hay llamadas del frontend a esa API.
+`.env.example` incluye `VITE_API_URL` para el gateway. `src/services/apiClient.ts` centraliza solicitudes JSON, cookies de sesi&oacute;n y errores; `jobsApi.ts`, `companiesApi.ts` y `savedJobsApi.ts` preparan las consultas de vacantes, empresas y guardados. Estas funciones a&uacute;n no se usan desde las pantallas porque el gateway solo expone endpoints de salud y ping; la interfaz sigue trabajando con datos de muestra.
 
 ## Contenedor
 
