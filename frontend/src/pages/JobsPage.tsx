@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -12,12 +12,15 @@ import {
   CheckCircle2,
   BellRing,
 } from 'lucide-react';
-import { MOCK_JOBS, type JobWithCompanyMeta } from '../data/mockJobs';
-import { MOCK_COMPANIES } from '../services/mockData';
+import type { JobWithCompanyMeta } from '../types/jobly';
+import { ApiError } from '../services/apiClient';
+import { getJobs } from '../services/jobsApi';
 import type { WorkModality } from '../types/jobly';
 import { formatSalaryRangeMXN } from '../services/mockData';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useApplications } from '../context/useApplications';
+
+const PAGE_SIZE = 20;
 
 function formatSalaryLine(job: JobWithCompanyMeta): string {
   const range = formatSalaryRangeMXN(job.salaryMin, job.salaryMax);
@@ -39,45 +42,60 @@ export function JobsPage() {
   const [locationQuery, setLocationQuery] = useState(() => searchParams.get('l') ?? '');
   const [selectedModality, setSelectedModality] = useState<WorkModality | 'all'>('all');
 
-  const [selectedJobId, setSelectedJobId] = useState<string>(
-    searchParams.get('id') ?? MOCK_JOBS[0]?.id ?? ''
-  );
+  const [selectedJobId, setSelectedJobId] = useState<string>(searchParams.get('id') ?? '');
+  const [jobs, setJobs] = useState<JobWithCompanyMeta[]>([]);
+  const [totalJobs, setTotalJobs] = useState(0);
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const { applyToJob, hasAppliedToJob } = useApplications();
   const [alertCreated, setAlertCreated] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [qualificationsNotice, setQualificationsNotice] = useState(false);
 
-  const filteredJobs = useMemo(() => {
-    return MOCK_JOBS.filter((job) => {
-      const q = query.trim().toLowerCase();
-      const loc = locationQuery.trim().toLowerCase();
+  const remoteFilter = selectedModality === 'remoto'
+    ? true
+    : selectedModality === 'presencial'
+      ? false
+      : undefined;
 
-      const matchesQuery =
-        !q ||
-        job.title.toLowerCase().includes(q) ||
-        job.companyName.toLowerCase().includes(q) ||
-        job.skills.some((s) => s.toLowerCase().includes(q));
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setLoadError('');
+      getJobs({
+        q: query.trim() || undefined,
+        l: locationQuery.trim() || undefined,
+        remote: remoteFilter,
+        status: 'open',
+        page,
+        pageSize: PAGE_SIZE,
+      })
+        .then((result) => {
+          if (!active) return;
+          setJobs(result.items);
+          setTotalJobs(result.total);
+        })
+        .catch((requestError: unknown) => {
+          if (!active) return;
+          setLoadError(requestError instanceof ApiError ? requestError.message : 'No se pudieron cargar las vacantes.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 250);
 
-      const matchesLocation =
-        !loc ||
-        job.location.toLowerCase().includes(loc) ||
-        (loc.includes('remoto') && job.remote);
-
-      const matchesModality =
-        selectedModality === 'all' || job.modality === selectedModality;
-
-      return matchesQuery && matchesLocation && matchesModality;
-    });
-  }, [query, locationQuery, selectedModality]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, locationQuery, remoteFilter, page, refreshKey]);
 
   const activeJob: JobWithCompanyMeta | undefined = useMemo(() => {
-    return (
-      filteredJobs.find((j) => j.id === selectedJobId) ?? filteredJobs[0]
-    );
-  }, [filteredJobs, selectedJobId]);
-  const activeCompany = MOCK_COMPANIES.find(
-    (company) => company.name === activeJob?.companyName
-  );
+    return jobs.find((job) => job.id === selectedJobId) ?? jobs[0];
+  }, [jobs, selectedJobId]);
 
   function handleApply(job: JobWithCompanyMeta) {
     if (job.applyMethod === 'external' && job.externalUrl) {
@@ -109,6 +127,7 @@ export function JobsPage() {
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
+                  setPage(1);
                   if (e.target.value.trim()) setActiveTab('search');
                 }}
                 placeholder="Encuentra tu empleo ideal"
@@ -129,6 +148,7 @@ export function JobsPage() {
                 value={locationQuery}
                 onChange={(e) => {
                   setLocationQuery(e.target.value);
+                  setPage(1);
                   if (e.target.value.trim()) setActiveTab('search');
                 }}
                 placeholder="Ciudad, estado o trabajo en remoto"
@@ -208,12 +228,14 @@ export function JobsPage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSelectedModality(item.id)}
+                onClick={() => { setSelectedModality(item.id); setPage(1); }}
+                disabled={item.id === 'hibrido'}
+                title={item.id === 'hibrido' ? 'Aún no hay datos de modalidad híbrida en el catálogo.' : undefined}
                 className={`h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
                   selectedModality === item.id
                     ? 'border-ink bg-ink text-white'
                     : 'border-line-strong bg-white text-ink hover:bg-field'
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 {item.label}
               </button>
@@ -226,6 +248,7 @@ export function JobsPage() {
                   setQuery('');
                   setLocationQuery('');
                   setSelectedModality('all');
+                  setPage(1);
                 }}
                 className="ml-auto text-[13px] font-semibold text-green-700 hover:underline"
               >
@@ -238,7 +261,19 @@ export function JobsPage() {
 
       {/* Layout principal: Columna izquierda (lista) + Columna derecha (4 tarjetas) */}
       <div className="mx-auto max-w-container px-4 pt-6 sm:px-6 lg:px-16">
-        {filteredJobs.length === 0 ? (
+        {loadError ? (
+          <div className="rounded-xl border border-line bg-white p-12 text-center shadow-xs" role="alert">
+            <h2 className="text-[20px] font-bold text-ink">No pudimos cargar las vacantes</h2>
+            <p className="mt-2 text-[14px] text-ink-2">{loadError}</p>
+            <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="mt-4 text-sm font-semibold text-green-700 hover:underline">
+              Intentar de nuevo
+            </button>
+          </div>
+        ) : loading && jobs.length === 0 ? (
+          <div className="rounded-xl border border-line bg-white p-12 text-center text-sm text-ink-2 shadow-xs" role="status">
+            Cargando vacantes…
+          </div>
+        ) : jobs.length === 0 ? (
           <div className="rounded-xl border border-line bg-white p-12 text-center shadow-xs">
             <h2 className="text-[20px] font-bold text-ink">
               No encontramos vacantes que coincidan con tu búsqueda
@@ -251,7 +286,7 @@ export function JobsPage() {
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_1fr]">
             {/* Lista izquierda */}
             <div className="space-y-3">
-              {filteredJobs.map((job) => {
+              {jobs.map((job) => {
                 const isSelected = activeJob?.id === job.id;
                 const isSaved = savedIds.includes(job.id);
 
@@ -328,6 +363,17 @@ export function JobsPage() {
                   </article>
                 );
               })}
+              {totalJobs > PAGE_SIZE && (
+                <div className="flex items-center justify-between pt-2">
+                  <button type="button" disabled={page === 1 || loading} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-line-strong px-3 py-2 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50">
+                    Anterior
+                  </button>
+                  <span className="text-xs text-ink-2">{page} / {Math.ceil(totalJobs / PAGE_SIZE)}</span>
+                  <button type="button" disabled={page >= Math.ceil(totalJobs / PAGE_SIZE) || loading} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-line-strong px-3 py-2 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50">
+                    Siguiente
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Columna derecha: 4 tarjetas independientes apiladas */}
@@ -532,7 +578,7 @@ export function JobsPage() {
                   </div>
 
                   <Link
-                    to={activeJob.companySlug ? `/empresas/${activeJob.companySlug}` : activeCompany ? `/empresas/${activeCompany.slug}` : '/empresas'}
+                    to={activeJob.companySlug ? `/empresas/${activeJob.companySlug}` : '/empresas'}
                     className="mt-5 inline-block text-[13px] font-bold text-green-700 underline hover:text-green-800"
                   >
                     Ver perfil, reseñas y sueldos

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -12,13 +13,15 @@ import {
   Users,
 } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
-import { MOCK_JOBS } from '../data/mockJobs';
 import { MOCK_SALARIES } from '../data/mockInsights';
+import { ApiError } from '../services/apiClient';
+import { getCompany } from '../services/companiesApi';
+import { getJobs } from '../services/jobsApi';
 import {
   formatCompactCount,
   formatSalaryRangeMXN,
-  MOCK_COMPANIES,
 } from '../services/mockData';
+import type { Company, JobWithCompanyMeta } from '../types/jobly';
 
 const SUBRATING_LABELS = [
   { key: 'cultura', label: 'Cultura y valores' },
@@ -39,16 +42,71 @@ function salarySlug(value: string) {
 
 export function CompanyProfilePage() {
   const { slug } = useParams<{ slug: string }>();
-  const company = MOCK_COMPANIES.find((item) => item.slug === slug);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [companyJobs, setCompanyJobs] = useState<JobWithCompanyMeta[]>([]);
+  const [companyJobsTotal, setCompanyJobsTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notFound, setNotFound] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  if (!company) {
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError('');
+      setNotFound(false);
+      setCompany(null);
+      setCompanyJobs([]);
+      setCompanyJobsTotal(0);
+
+      if (!slug) {
+        setError('No se encontro la empresa solicitada.');
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+
+      getCompany(slug)
+        .then(async (result) => {
+          if (!active) return;
+          setCompany(result);
+          const jobs = await getJobs({ companyId: result.id, status: 'open', page: 1, pageSize: 100 });
+          if (!active) return;
+          setCompanyJobs(jobs.items);
+          setCompanyJobsTotal(jobs.total);
+        })
+        .catch((requestError: unknown) => {
+          if (!active) return;
+          setError(requestError instanceof ApiError ? requestError.message : 'No se pudo cargar el perfil de empresa.');
+          setNotFound(requestError instanceof ApiError && requestError.status === 404);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [slug, refreshKey]);
+
+  if (loading) {
+    return <main className="flex min-h-[60vh] items-center justify-center bg-field px-4 py-12 text-sm text-ink-2" role="status">Cargando perfil de empresa...</main>;
+  }
+
+  if (error || !company) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center bg-field px-4 py-12">
         <section className="max-w-md rounded-xl border border-line bg-white p-8 text-center shadow-xs">
-          <h1 className="text-2xl font-bold text-ink">No encontramos esa empresa</h1>
-          <p className="mt-2 text-sm text-ink-2">
-            Revisa el enlace o vuelve al catálogo de empresas.
-          </p>
+          <h1 className="text-2xl font-bold text-ink">{notFound ? 'No encontramos esa empresa' : 'No pudimos cargar el perfil'}</h1>
+          <p className="mt-2 text-sm text-ink-2">{error || 'Revisa el enlace o vuelve al catalogo de empresas.'}</p>
+          {!notFound && (
+            <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="mt-4 text-sm font-semibold text-green-700 hover:underline">
+              Intentar de nuevo
+            </button>
+          )}
           <Link
             to="/empresas"
             className="mt-5 inline-flex items-center gap-2 font-semibold text-green-700 hover:underline"
@@ -61,9 +119,6 @@ export function CompanyProfilePage() {
     );
   }
 
-  const companyJobs = MOCK_JOBS.filter(
-    (job) => job.companyName === company.name && job.status === 'open'
-  );
   const reviewPath = `/empresas/${company.slug}/resenas`;
   const interviewPath = `/empresas/${company.slug}/entrevistas`;
   const companySalary = MOCK_SALARIES.find((salary) => salary.companyId === company.id);
@@ -239,7 +294,7 @@ export function CompanyProfilePage() {
                 </p>
               </div>
               <span className="text-sm text-ink-2">
-                {companyJobs.length} {companyJobs.length === 1 ? 'vacante' : 'vacantes'}
+                {companyJobsTotal} {companyJobsTotal === 1 ? 'vacante' : 'vacantes'}
               </span>
             </div>
             {companyJobs.length > 0 ? (

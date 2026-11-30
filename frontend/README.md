@@ -31,11 +31,11 @@ npm run build
 | Ruta | Estado |
 |---|---|
 | `/` | Inicio con vacantes y empresas de muestra |
-| `/empleos` | Exploraci&oacute;n y detalle de vacantes de muestra |
+| `/empleos` | Busqueda y detalle conectados a la API de Jobs; guardados y postulaciones se mantienen locales |
 | `/guardados` | Pestañas de vacantes guardadas y postulaciones de demostración (almacenamiento local) |
 | `/alertas` | Activación local de alertas de demostración; no envía avisos |
-| `/empresas` | Buscador y listado de empresas de muestra |
-| `/empresas/:slug` | Perfil de empresa de muestra |
+| `/empresas` | Buscador y listado conectados a la API de Companies |
+| `/empresas/:slug` | Perfil conectado a Companies y lista de vacantes desde Jobs; resenas y salarios siguen de muestra |
 | `/empresas/:slug/resenas` | Reseñas de muestra y formulario demostrativo en `/resenas/nueva` |
 | `/empresas/:slug/entrevistas` | Experiencias y preguntas de entrevista de muestra |
 | `/sueldos` y `/sueldos/:puesto` | Búsqueda y reportes salariales ficticios; formulario en `/sueldos/agregar` |
@@ -49,7 +49,7 @@ El acceso y las postulaciones todav&iacute;a son demostraciones: el clic de post
 
 ## Variables de entorno
 
-`.env.example` incluye `VITE_API_URL` para el gateway. `src/services/apiClient.ts` centraliza solicitudes JSON, cookies de sesi&oacute;n y errores; `jobsApi.ts`, `companiesApi.ts` y `savedJobsApi.ts` preparan las consultas de vacantes, empresas y guardados. Estas funciones a&uacute;n no se usan desde las pantallas porque el gateway solo expone endpoints de salud y ping; la interfaz sigue trabajando con datos de muestra.
+`.env.example` incluye `VITE_API_URL` para el gateway. `apiClient.ts` centraliza JSON, cookies de sesion y errores; `jobsApi.ts` y `companiesApi.ts` alimentan las pantallas de empleos y empresas. `savedJobsApi.ts` queda preparado, pero Guardados espera los endpoints autenticados. El inicio y otras secciones aun usan datos de muestra.
 
 ## Contenedor
 

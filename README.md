@@ -2,13 +2,13 @@
 
 Jobly es un prototipo de plataforma de empleo. Reúne una interfaz para explorar vacantes y empresas, y una arquitectura backend preparada para crecer hacia reseñas, sueldos, entrevistas y candidaturas.
 
-> **Estado:** la interfaz usa datos de muestra. Los servicios backend y el gateway tienen endpoints básicos de salud y prueba; todavía no implementan persistencia, autenticación ni las funciones completas del producto.
+> **Estado:** el frontend ya consulta Jobs y Companies a traves del gateway; el resto de servicios y los flujos de sesion y escritura siguen en preparacion.
 
 ## Funcionalidades actuales
 
-- Inicio, búsqueda de empleos, detalle de vacantes y empleos guardados, con datos de muestra.
+- Inicio con vacantes de muestra; busqueda y detalle de empleos desde la API; guardados y postulaciones siguen en el navegador.
 - Pestañas para vacantes guardadas y postulaciones de demostración; ambas se conservan en el navegador y no se envían a empresas.
-- Listado de empresas, perfiles, reseñas y experiencias de entrevistas con datos de muestra.
+- Listado y perfiles de empresas desde la API; resenas y entrevistas aun usan datos de muestra.
 - Consulta de sueldos y alertas como demostraciones locales.
 - Pantallas de inicio de sesión, registro y recuperación sin autenticación conectada.
 - Páginas de privacidad, términos, ayuda y una página 404.
@@ -57,7 +57,7 @@ npm ci
 npm run dev
 ```
 
-Vite mostrará la dirección local, normalmente `http://localhost:5173`. Esta versión presenta datos de muestra y no necesita el backend para explorar las pantallas implementadas.
+Vite muestra normalmente `http://localhost:5173`. Para que empleos y empresas carguen desde la API, inicia tambien Companies, Jobs, MySQL y el gateway.
 
 ## Ejecutar backend e infraestructura con Docker
 
@@ -78,6 +78,8 @@ El Compose inicia MySQL 8.0, RabbitMQ, los cinco servicios, el gateway y sus dep
 | Servicio | Dirección |
 |---|---|
 | Salud del gateway | http://localhost:5000/health |
+| Listado de empresas | http://localhost:5000/api/companies |
+| Listado de vacantes | http://localhost:5000/api/jobs |
 | Prueba del servicio Jobs a través del gateway | http://localhost:5000/api/jobs/ping |
 | Panel de RabbitMQ | http://localhost:15672 |
 
@@ -87,28 +89,29 @@ El frontend en contenedor es opcional y se activa con el perfil `web`:
 docker compose --profile web up --build
 ```
 
-Luego abre http://localhost:3000. El frontend de contenedor aún muestra datos de muestra.
+Luego abre http://localhost:3000. El contenedor consulta los catalogos de Companies y Jobs a traves del gateway.
 
 ## Desarrollo del backend sin contenedores de aplicación
 
-Puedes dejar MySQL y RabbitMQ en Docker y ejecutar Jobs y el gateway con .NET:
+Puedes dejar MySQL y RabbitMQ en Docker y ejecutar Companies, Jobs y el gateway con .NET. Inicia cada comando `dotnet run` en una terminal separada:
 
 ```powershell
 docker compose up mysql rabbitmq -d
+dotnet run --project backend/src/Services/Companies/Jobly.Companies.Api
 dotnet run --project backend/src/Services/Jobs/Jobly.Jobs.Api
 dotnet run --project backend/src/Gateway/Jobly.Gateway
 ```
 
-Los servicios restantes se pueden ejecutar con `dotnet run` usando sus proyectos en `backend/src/Services/`. Sus endpoints actuales son principalmente `/health` y `/api/<servicio>/ping`.
+Ejecuta Companies, Jobs y el gateway en terminales separadas. Companies y Jobs requieren ConnectionStrings__Default; Jobs consulta los resumenes de empresa por HTTP al servicio Companies. Los otros servicios siguen principalmente con /health y /api/<servicio>/ping.
 
 > Si cambias las credenciales de MySQL después de inicializar su volumen, Docker conservará los datos y la configuración anterior. `docker compose down -v` elimina ese volumen junto con sus datos; úsalo solo si quieres reiniciar la base desde cero.
 
 ## Estado del backend
 
 - El gateway enruta `/api/identity`, `/api/companies`, `/api/jobs`, `/api/reviews` y `/api/salaries` a sus servicios.
-- Los servicios ofrecen endpoints de salud y ping.
-- La conexión real a MySQL 8.0, los modelos/migraciones de EF Core, JWT, RabbitMQ y las operaciones del producto están pendientes.
-- El frontend todavía no consume el gateway.
+- Companies y Jobs consultan MySQL 8.0 en modo de solo lectura. Jobs obtiene los resumenes de empresas mediante el API de Companies.
+- Identity, Reviews y Salaries siguen limitados a salud y ping; login, guardados autenticados, JWT, RabbitMQ y operaciones de escritura estan pendientes.
+- Las pantallas de empleos y empresas consumen sus servicios HTTP; inicio, guardados, acceso, resenas y otras secciones aun usan datos de muestra.
 
 ## Documentación
 

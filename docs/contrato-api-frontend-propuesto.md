@@ -1,6 +1,6 @@
 # Contrato de API propuesto para el frontend
 
-**Estado:** borrador para revisar con el equipo. Define el intercambio HTTP entre React y el gateway; no selecciona ni modifica el esquema de base de datos.
+**Estado:** primera fase de lectura implementada para Companies y Jobs. El resto del documento conserva rutas y comportamientos propuestos.
 
 ## Reglas compartidas
 
@@ -24,35 +24,35 @@ Respuestas esperadas: `201` al registrar, `200` al iniciar sesión/consultar per
 
 ## Companies — listado y perfil
 
-| Método y ruta propuesta | Uso | Parámetros |
+| Metodo y ruta implementados | Uso | Parametros |
 |---|---|---|
 | `GET /api/companies` | Buscar empresas | `q`, `l`, `page`, `pageSize` |
 | `GET /api/companies/{slug}` | Ver perfil | `slug` de la ruta |
 
-Tanto el listado como el detalle devuelven el mismo modelo `Company` en camelCase: `id`, `slug`, `name`, `logoUrl`, `industry`, `hq`, `size`, `founded`, `type`, `website`, `description`, `rating`, `recommendPct`, `ceoApprovalPct`, `subratings` y `counts`. Los campos que no existan en SQL (`description`) o sean nulos (`logoUrl`, `founded`, `type`, `website`) se envían como `null` o se omiten; el mapper los convierte a propiedades opcionales. `subratings` y `counts` deben conservar las claves definidas por TypeScript (`cultura`, `diversidad`, `conciliacion`, `direccion`, `sueldo`, `carrera`; `reviews`, `jobs`, `salaries`, `interviews`).
+Tanto el listado como el detalle devuelven el modelo `Company` en camelCase: `id`, `slug`, `name`, `logoUrl`, `industry`, `hq`, `size`, `founded`, `type`, `website`, `rating`, `recommendPct`, `ceoApprovalPct`, `subratings` y `counts`. `description` no existe en SQL y se omite; los campos opcionales nulos se serializan como `null`. Las claves de `subratings` y `counts` coinciden con los tipos TypeScript. Companies tambien expone los endpoints internos `GET /internal/companies/summaries?ids=...` y `GET /internal/companies/search-ids?q=...` para que Jobs resuelva empresas por HTTP.
 
 ## Jobs — búsqueda, detalle y guardados
 
-| Método y ruta propuesta | Uso | Parámetros |
+| Metodo y ruta implementados | Uso | Parametros |
 |---|---|---|
-| `GET /api/jobs` | Buscar vacantes | `q`, `l`, `remote`, `page`, `pageSize` |
+| `GET /api/jobs` | Buscar vacantes | `q`, `l`, `remote`, `companyId`, `status`, `page`, `pageSize` |
 | `GET /api/jobs/{id}` | Ver detalle de vacante | `id` |
 | `GET /api/jobs/saved` | Listar guardados de la sesión | `page`, `pageSize` opcionales |
 | `PUT /api/jobs/{id}/saved` | Guardar vacante (idempotente) | Sin cuerpo |
 | `DELETE /api/jobs/{id}/saved` | Quitar guardado | Sin cuerpo |
 
-La respuesta de vacantes usa un DTO de API normalizado a camelCase: `id`, `title`, `location`, `company` (`id`, `slug`, `name`, `logoUrl`, `rating`, `industry`, `hq`, `size`), `remote`, `salaryMin`, `salaryMax`, `salarySource`, `quickApply`, `externalUrl`, `skills`, `lookingFor`, `responsibilities`, `postedAt` y `status`. `salaryMin` y `salaryMax` admiten `null`; el frontend ya muestra rangos incompletos o sueldo no especificado. `status` en API se limita inicialmente a `open` o `closed`. `applyMethod` se deriva en el frontend: si hay `externalUrl` no vacío, el método es `external` y prevalece sobre `quickApply`; de lo contrario es `quick` y se conserva el valor de `quickApply`. `quickApply` describe la vía de candidatura dentro de Jobly, no determina si una vacante está abierta; la interfaz debe seguir usando `status` para eso.
+La respuesta de vacantes usa un DTO normalizado a camelCase: `id`, `title`, `location`, `company` (`id`, `slug`, `name`, `logoUrl`, `rating`, `industry`, `hq`, `size`), `remote`, `salaryMin`, `salaryMax`, `salarySource`, `quickApply`, `externalUrl`, `skills`, `lookingFor`, `responsibilities`, `postedAt` y `status`. Los salarios admiten `null`; `status` se limita a `open` o `closed`. El frontend deriva `applyMethod`: una URL externa HTTP/HTTPS valida prevalece sobre `quickApply`. `q` busca en titulo, habilidades, requisitos, funciones y empresas; `l` busca en la ubicacion, y `remote` acepta `true` o `false`.
 
-El resumen `company` es necesario para las tarjetas y el detalle de vacante. Su obtención entre los servicios debe respetar la regla de arquitectura de no leer directamente la base de datos de otro servicio.
+Jobs no consulta directamente la tabla `empresas`: solicita los resumenes requeridos al endpoint interno `GET /internal/companies/summaries?ids=...` y ensambla la respuesta. El frontend usa `GET /api/companies` y `GET /api/companies/{slug}`.
 
-### Mapeo pendiente entre `Job` y MySQL
+### Mapeo aplicado entre `Job` y MySQL
 
-El JSON de la API debe representar el modelo de frontend en camelCase; no se debe serializar directamente la fila SQL. Antes de habilitar `GET /api/jobs`, el equipo debe confirmar estas reglas de traducción:
+Los endpoints de Jobs devuelven el DTO de frontend normalizado en camelCase con las reglas de traduccion siguientes:
 
-| SQL (`vacantes`) | Campo de API / frontend | Decisión pendiente |
+| SQL (`vacantes`) | Campo de API / frontend | Regla aplicada |
 |---|---|---|
 | `id`, `empresa_id` | `id`, `company.id` | IDs opacos y consistentes con las respuestas de empresas, reseñas y salarios. `company.slug` debe coincidir con `empresas.slug` para construir el enlace al perfil. |
-| Join/API de empresa | `company` | Incluir `id`, `slug`, `name`, `logoUrl`, `rating`, `industry`, `hq` y `size` que utiliza la vista. El resumen debe tener los mismos IDs y nombres que `GET /api/companies`. |
+| API interna de Companies | `company` | Jobs obtiene el resumen por HTTP para no consultar directamente la tabla `empresas`. |
 | `es_remoto` | `remote`; el mapper deriva `modality` | `true` se muestra como remoto y `false` como presencial. SQL no distingue híbrido; el API inicial no debe inventarlo. |
 | No hay columnas | `schedule`, `experienceLevel` del modelo de UI | No se incluyen en el DTO inicial y el mapper los deja como `null`; agregar filtros reales cuando exista fuente acordada. |
 | `sueldo_min`, `sueldo_max` nullable | `salaryMin`, `salaryMax` nullable | Devolver nulos y mostrar sueldo parcial o no especificado. |

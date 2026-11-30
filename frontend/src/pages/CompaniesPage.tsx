@@ -1,29 +1,50 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MapPin, Search, Star } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
-import { formatCompactCount, MOCK_COMPANIES } from '../services/mockData';
+import { formatCompactCount } from '../services/mockData';
+import { ApiError } from '../services/apiClient';
+import { getCompanies } from '../services/companiesApi';
+import type { Company } from '../types/jobly';
+
+const PAGE_SIZE = 10;
 
 export function CompaniesPage() {
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [location, setLocation] = useState(() => searchParams.get('l') ?? '');
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const companies = useMemo(() => {
-    const search = query.trim().toLocaleLowerCase('es-MX');
-    const place = location.trim().toLocaleLowerCase('es-MX');
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError('');
+      getCompanies({ q: query.trim() || undefined, l: location.trim() || undefined, page, pageSize: PAGE_SIZE })
+        .then((result) => {
+          if (!active) return;
+          setCompanies(result.items);
+          setTotal(result.total);
+        })
+        .catch((requestError: unknown) => {
+          if (!active) return;
+          setError(requestError instanceof ApiError ? requestError.message : 'No se pudieron cargar las empresas.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 250);
 
-    return MOCK_COMPANIES.filter((company) => {
-      const matchesQuery =
-        !search ||
-        company.name.toLocaleLowerCase('es-MX').includes(search) ||
-        company.industry.toLocaleLowerCase('es-MX').includes(search);
-      const matchesLocation =
-        !place || company.hq.toLocaleLowerCase('es-MX').includes(place);
-
-      return matchesQuery && matchesLocation;
-    });
-  }, [query, location]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, location, page, refreshKey]);
 
   return (
     <main className="min-h-screen bg-field pb-16">
@@ -45,7 +66,7 @@ export function CompaniesPage() {
                 <input
                   type="search"
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => { setQuery(event.target.value); setPage(1); }}
                   placeholder="Empresa o sector"
                   className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-3"
                 />
@@ -56,7 +77,7 @@ export function CompaniesPage() {
                 <input
                   type="search"
                   value={location}
-                  onChange={(event) => setLocation(event.target.value)}
+                  onChange={(event) => { setLocation(event.target.value); setPage(1); }}
                   placeholder="Ciudad o estado"
                   className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-3"
                 />
@@ -76,11 +97,22 @@ export function CompaniesPage() {
               Empresas populares
             </h2>
             <span className="text-sm text-ink-2">
-              {companies.length} {companies.length === 1 ? 'empresa' : 'empresas'}
+              {loading ? 'Buscando…' : `${total} ${total === 1 ? 'empresa' : 'empresas'}`}
             </span>
           </div>
 
-          {companies.length === 0 ? (
+          {error ? (
+            <div className="rounded-xl border border-line bg-white px-6 py-12 text-center" role="alert">
+              <h3 className="text-lg font-bold text-ink">No pudimos cargar las empresas</h3>
+              <p className="mt-2 text-sm text-ink-2">{error}</p>
+              <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="mt-4 text-sm font-semibold text-green-700 hover:underline">
+                Intentar de nuevo
+              </button>
+            </div>
+          ) : loading ? (
+            <div className="rounded-xl border border-line bg-white px-6 py-12 text-center text-sm text-ink-2" role="status">
+              Cargando empresas...</div>
+          ) : companies.length === 0 ? (
             <div className="rounded-xl border border-line bg-white px-6 py-12 text-center">
               <h3 className="text-lg font-bold text-ink">No encontramos empresas</h3>
               <p className="mt-2 text-sm text-ink-2">
@@ -121,9 +153,11 @@ export function CompaniesPage() {
                     </div>
                   </div>
 
-                  <p className="mt-4 line-clamp-2 text-sm leading-relaxed text-ink-2">
-                    {company.description}
-                  </p>
+                  {company.description && (
+                    <p className="mt-4 line-clamp-2 text-sm leading-relaxed text-ink-2">
+                      {company.description}
+                    </p>
+                  )}
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                     <span className="text-xs text-ink-2">
@@ -138,6 +172,18 @@ export function CompaniesPage() {
                   </div>
                 </article>
               ))}
+            </div>
+          )}
+
+          {!error && total > PAGE_SIZE && (
+            <div className="mt-6 flex items-center justify-between">
+              <button type="button" disabled={page === 1 || loading} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50">
+                Anterior
+              </button>
+              <span className="text-sm text-ink-2">Página {page} de {Math.ceil(total / PAGE_SIZE)}</span>
+              <button type="button" disabled={page >= Math.ceil(total / PAGE_SIZE) || loading} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50">
+                Siguiente
+              </button>
             </div>
           )}
         </div>

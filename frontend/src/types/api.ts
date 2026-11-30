@@ -17,6 +17,8 @@ export interface JobSearchParams {
   q?: string;
   l?: string;
   remote?: boolean;
+  companyId?: string;
+  status?: 'open' | 'closed';
   page?: number;
   pageSize?: number;
 }
