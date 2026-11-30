@@ -56,7 +56,7 @@ CREATE TABLE vacantes (
   empresa_id VARCHAR(36) NOT NULL,
   titulo VARCHAR(180) NOT NULL,
   ubicacion VARCHAR(120) NOT NULL,
-  es_remoto BOOLEAN NOT NULL DEFAULT FALSE,
+  modalidad ENUM('presencial', 'hibrido', 'remoto') NOT NULL DEFAULT 'presencial',
   sueldo_min INT UNSIGNED NULL,
   sueldo_max INT UNSIGNED NULL,
   fuente_sueldo ENUM('empleador', 'estimacion') NOT NULL DEFAULT 'empleador',
@@ -69,7 +69,8 @@ CREATE TABLE vacantes (
   estado ENUM('abierta', 'cerrada') NOT NULL DEFAULT 'abierta',
   CONSTRAINT fk_vacantes_empresa FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
   INDEX idx_vacantes_busqueda (titulo, ubicacion, estado),
-  INDEX idx_vacantes_fecha (publicada_en)
+  INDEX idx_vacantes_fecha (publicada_en),
+  INDEX idx_vacantes_modalidad_estado_fecha (modalidad, estado, publicada_en)
 ) ENGINE=InnoDB;
 
 -- =========================================================
@@ -210,11 +211,11 @@ INSERT INTO empresas (
 );
 
 INSERT INTO vacantes (
-  id, empresa_id, titulo, ubicacion, es_remoto, sueldo_min, sueldo_max, fuente_sueldo,
+  id, empresa_id, titulo, ubicacion, modalidad, sueldo_min, sueldo_max, fuente_sueldo,
   candidatura_rapida, url_postulacion_externa, habilidades, buscamos, funciones, publicada_en, estado
 ) VALUES
 (
-  'vac-01', 'cmp-nubia', 'Software QA Engineer Intern (IA)', 'México', FALSE,
+  'vac-01', 'cmp-nubia', 'Software QA Engineer Intern (IA)', 'México', 'hibrido',
   10500, 11500, 'empleador', TRUE, NULL,
   '["JavaScript", "Java", "Programación de software"]',
   '["Estudiantes de último año de ingeniería o carreras afines.", "Inglés intermedio para documentar pruebas.", "Curiosidad por la automatización con herramientas de IA."]',
@@ -222,7 +223,7 @@ INSERT INTO vacantes (
   DATE_SUB(NOW(), INTERVAL 32 DAY), 'abierta'
 ),
 (
-  'vac-02', 'cmp-nubia', 'Becario/a de Automatización QA', 'Ciudad de México', FALSE,
+  'vac-02', 'cmp-nubia', 'Becario/a de Automatización QA', 'Ciudad de México', 'hibrido',
   10000, 11000, 'empleador', TRUE, NULL,
   '["JavaScript", "Selenium", "Git"]',
   '["Estudiantes activos de sistemas, computación o informática.", "Conocimientos básicos de programación orientada a objetos."]',
@@ -230,7 +231,7 @@ INSERT INTO vacantes (
   DATE_SUB(NOW(), INTERVAL 31 DAY), 'abierta'
 ),
 (
-  'vac-03', 'cmp-impulsa', 'Becario Desarrollador Web', 'México', FALSE,
+  'vac-03', 'cmp-impulsa', 'Becario Desarrollador Web', 'México', 'presencial',
   8000, 9000, 'empleador', TRUE, NULL,
   '["HTML", "CSS", "JavaScript", "SQL"]',
   '["Conocimientos sólidos de maquetación web y JavaScript moderno.", "Ganas de aprender arquitectura backend y contenedores."]',
@@ -238,7 +239,7 @@ INSERT INTO vacantes (
   DATE_SUB(NOW(), INTERVAL 24 HOUR), 'abierta'
 ),
 (
-  'vac-04', 'cmp-aurora', 'Analista de Datos Jr.', 'Monterrey, N. L.', FALSE,
+  'vac-04', 'cmp-aurora', 'Analista de Datos Jr.', 'Monterrey, N. L.', 'presencial',
   18000, 22000, 'estimacion', TRUE, NULL,
   '["SQL", "Python", "Estadística"]',
   '["Licenciatura o ingeniería concluida en datos, actuaría o sistemas.", "Dominio intermedio de consultas SQL."]',
@@ -246,7 +247,7 @@ INSERT INTO vacantes (
   DATE_SUB(NOW(), INTERVAL 3 DAY), 'abierta'
 ),
 (
-  'vac-05', 'cmp-pixelia', 'Diseñador/a UX Jr.', 'Remoto', TRUE,
+  'vac-05', 'cmp-pixelia', 'Diseñador/a UX Jr.', 'Remoto', 'remoto',
   20000, 26000, 'empleador', TRUE, NULL,
   '["Figma", "Sistemas de diseño", "Accesibilidad"]',
   '["Portafolio con proyectos de producto web o móvil.", "Atención al detalle en tipografía, contraste y componentes."]',
@@ -254,7 +255,7 @@ INSERT INTO vacantes (
   DATE_SUB(NOW(), INTERVAL 5 DAY), 'abierta'
 ),
 (
-  'vac-06', 'cmp-kora', 'Coordinador/a de Operaciones', 'Guadalajara, Jal.', FALSE,
+  'vac-06', 'cmp-kora', 'Coordinador/a de Operaciones', 'Guadalajara, Jal.', 'presencial',
   24000, 30000, 'estimacion', TRUE, NULL,
   '["Gestión de proyectos", "Análisis operativo"]',
   '["Experiencia previa coordinando equipos operativos o de servicio.", "Enfoque en mejora continua."]',
@@ -262,7 +263,7 @@ INSERT INTO vacantes (
   DATE_SUB(NOW(), INTERVAL 4 DAY), 'abierta'
 ),
 (
-  'vac-07', 'cmp-nubia', 'Ingeniero/a Backend (Go)', 'Remoto', TRUE,
+  'vac-07', 'cmp-nubia', 'Ingeniero/a Backend (Go)', 'Remoto', 'remoto',
   55000, 75000, 'empleador', TRUE, NULL,
   '["Go", "Docker", "MySQL", "Microservicios"]',
   '["3+ años diseñando APIs de alto rendimiento.", "Experiencia con bases de datos relacionales y contenedores."]',

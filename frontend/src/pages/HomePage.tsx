@@ -1,14 +1,16 @@
-﻿import { useState, type FormEvent } from 'react';
+﻿import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, MapPin, Zap, Star, X } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
-import { MOCK_JOBS } from '../data/mockJobs';
 import { MOCK_SALARIES } from '../data/mockInsights';
+import { ApiError } from '../services/apiClient';
+import { getCompanies } from '../services/companiesApi';
+import { getJobs } from '../services/jobsApi';
 import {
-  MOCK_COMPANIES,
   formatSalaryRangeMXN,
   formatCompactCount,
 } from '../services/mockData';
+import type { Company, JobWithCompanyMeta } from '../types/jobly';
 
 type HeroSearchTab = 'empleos' | 'empresas' | 'sueldos';
 
@@ -51,9 +53,53 @@ export function HomePage() {
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState('');
 
+  const [featuredJobs, setFeaturedJobs] = useState<JobWithCompanyMeta[]>([]);
+  const [popularCompanies, setPopularCompanies] = useState<Company[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [companiesLoading, setCompaniesLoading] = useState(true);
+  const [jobsError, setJobsError] = useState('');
+  const [companiesError, setCompaniesError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setJobsLoading(true);
+      setCompaniesLoading(true);
+      setJobsError('');
+      setCompaniesError('');
+
+      Promise.allSettled([
+        getJobs({ status: 'open', page: 1, pageSize: 4 }),
+        getCompanies({ page: 1, pageSize: 4 }),
+      ]).then(([jobsResult, companiesResult]) => {
+        if (!active) return;
+
+        if (jobsResult.status === 'fulfilled') {
+          setFeaturedJobs(jobsResult.value.items);
+        } else {
+          setJobsError(jobsResult.reason instanceof ApiError ? jobsResult.reason.message : 'No se pudieron cargar las vacantes.');
+        }
+
+        if (companiesResult.status === 'fulfilled') {
+          setPopularCompanies(companiesResult.value.items);
+        } else {
+          setCompaniesError(companiesResult.reason instanceof ApiError ? companiesResult.reason.message : 'No se pudieron cargar las empresas.');
+        }
+      }).finally(() => {
+        if (!active) return;
+        setJobsLoading(false);
+        setCompaniesLoading(false);
+      });
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [refreshKey]);
+
   const currentTab = TAB_CONFIG[activeTab];
-  const featuredJobs = MOCK_JOBS.filter((j) => j.status === 'open').slice(0, 4);
-  const popularCompanies = MOCK_COMPANIES.slice(0, 4);
 
   function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
@@ -77,12 +123,12 @@ export function HomePage() {
       <section className="border-b border-line/60 bg-mint-50 px-4 py-10 sm:px-6 sm:py-14 lg:px-16 lg:py-16">
         <div className="mx-auto max-w-hero text-center">
           <h1 className="mx-auto max-w-[780px] text-[30px] font-bold leading-[36px] tracking-[-0.02em] text-ink sm:text-[42px] sm:leading-[48px] lg:text-[48px] lg:leading-[54px]">
-            Tu fuente de información laboral, contada por empleados reales
+            Información para dar el siguiente paso en tu carrera
           </h1>
 
           <p className="mx-auto mt-3.5 max-w-[560px] text-[16px] leading-[24px] text-ink-2 sm:mt-4 sm:text-[18px] sm:leading-[26px]">
-            Busca empleos, compara sueldos y lee reseñas anónimas antes de tu
-            próxima entrevista.
+            Explora vacantes, compara sueldos y conoce más sobre las empresas
+            antes de elegir tu próximo empleo.
           </p>
 
           {/* Pestañas del buscador: Empleos · Empresas · Sueldos (7.4 / 8.1) */}
@@ -214,7 +260,16 @@ export function HomePage() {
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-            {featuredJobs.map((job) => (
+            {jobsLoading ? (
+              <p className="col-span-full py-6 text-center text-sm text-ink-2" role="status">Cargando vacantes...</p>
+            ) : jobsError ? (
+              <div className="col-span-full rounded-lg border border-line bg-field p-6 text-center" role="alert">
+                <p className="text-sm text-ink-2">{jobsError}</p>
+                <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="mt-3 text-sm font-semibold text-green-700 hover:underline">Intentar de nuevo</button>
+              </div>
+            ) : featuredJobs.length === 0 ? (
+              <p className="col-span-full py-6 text-center text-sm text-ink-2">No hay vacantes disponibles por ahora.</p>
+            ) : featuredJobs.map((job) => (
               <Link
                 key={job.id}
                 to={`/empleos?id=${job.id}`}
@@ -294,7 +349,16 @@ export function HomePage() {
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-            {popularCompanies.map((company) => (
+            {companiesLoading ? (
+              <p className="col-span-full py-6 text-center text-sm text-ink-2" role="status">Cargando empresas...</p>
+            ) : companiesError ? (
+              <div className="col-span-full rounded-lg border border-line bg-field p-6 text-center" role="alert">
+                <p className="text-sm text-ink-2">{companiesError}</p>
+                <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="mt-3 text-sm font-semibold text-green-700 hover:underline">Intentar de nuevo</button>
+              </div>
+            ) : popularCompanies.length === 0 ? (
+              <p className="col-span-full py-6 text-center text-sm text-ink-2">No hay empresas disponibles por ahora.</p>
+            ) : popularCompanies.map((company) => (
               <div
                 key={company.id}
                 className="flex flex-col justify-between rounded-lg border border-line bg-white p-5 shadow-card"

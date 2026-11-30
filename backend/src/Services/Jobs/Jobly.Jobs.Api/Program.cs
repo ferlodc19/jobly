@@ -22,7 +22,7 @@ api.MapGet("/ping", () => Results.Ok(new { service = "Jobs", message = "pong" })
 api.MapGet("/", async (
     string? q,
     string? l,
-    bool? remote,
+    string? modality,
     string? companyId,
     string? status,
     int? page,
@@ -33,6 +33,13 @@ api.MapGet("/", async (
     var pagination = Pagination.Create(page, pageSize);
     var search = Clean(q);
     var location = Clean(l);
+    var normalizedModality = Clean(modality)?.ToLowerInvariant();
+    if (normalizedModality is not (null or "presencial" or "hibrido" or "remoto"))
+    {
+        return Results.Json(
+            new ApiError("validation_error", "La modalidad debe ser presencial, hibrido o remoto.", new Dictionary<string, string> { ["modality"] = "Valor no permitido." }),
+            statusCode: StatusCodes.Status400BadRequest);
+    }
     var normalizedCompanyId = Clean(companyId);
     var databaseStatus = status?.Trim().ToLowerInvariant() switch
     {
@@ -60,7 +67,7 @@ api.MapGet("/", async (
                       "OR JSON_SEARCH(v.funciones, 'one', CONCAT('%', @q, '%')) IS NOT NULL" +
                       companyMatchClause + ") " +
                       "AND (@location IS NULL OR v.ubicacion LIKE CONCAT('%', @location, '%')) " +
-                      "AND (@remote IS NULL OR v.es_remoto = @remote) " +
+                      "AND (@modality IS NULL OR v.modalidad = @modality) " +
                       "AND (@companyId IS NULL OR v.empresa_id = @companyId) " +
                       "AND (@status IS NULL OR v.estado = @status)";
         var total = 0;
@@ -68,11 +75,11 @@ api.MapGet("/", async (
         await using (var connection = await OpenConnection(connectionString, cancellationToken))
         {
             await using var countCommand = new MySqlCommand($"SELECT COUNT(*) FROM vacantes v {filters}", connection);
-            AddFilters(countCommand, search, location, remote, normalizedCompanyId, databaseStatus, matchingCompanyIds, companyParameters);
+            AddFilters(countCommand, search, location, normalizedModality, normalizedCompanyId, databaseStatus, matchingCompanyIds, companyParameters);
             total = Convert.ToInt32(await countCommand.ExecuteScalarAsync(cancellationToken));
 
             await using var command = new MySqlCommand($"""
-                SELECT v.id, v.empresa_id, v.titulo, v.ubicacion, v.es_remoto, v.sueldo_min, v.sueldo_max,
+                SELECT v.id, v.empresa_id, v.titulo, v.ubicacion, v.modalidad, v.sueldo_min, v.sueldo_max,
                        v.fuente_sueldo, v.candidatura_rapida, v.url_postulacion_externa,
                        v.habilidades, v.buscamos, v.funciones, v.publicada_en, v.estado
                 FROM vacantes v
@@ -80,7 +87,7 @@ api.MapGet("/", async (
                 ORDER BY v.publicada_en DESC, v.id ASC
                 LIMIT @pageSize OFFSET @offset
                 """, connection);
-            AddFilters(command, search, location, remote, normalizedCompanyId, databaseStatus, matchingCompanyIds, companyParameters);
+            AddFilters(command, search, location, normalizedModality, normalizedCompanyId, databaseStatus, matchingCompanyIds, companyParameters);
             command.Parameters.Add("@pageSize", MySqlDbType.Int32).Value = pagination.PageSize;
             command.Parameters.Add("@offset", MySqlDbType.Int32).Value = pagination.Offset;
 
@@ -124,7 +131,7 @@ api.MapGet("/{id}", async (
         await using (var connection = await OpenConnection(connectionString, cancellationToken))
         {
             await using var command = new MySqlCommand("""
-                SELECT v.id, v.empresa_id, v.titulo, v.ubicacion, v.es_remoto, v.sueldo_min, v.sueldo_max,
+                SELECT v.id, v.empresa_id, v.titulo, v.ubicacion, v.modalidad, v.sueldo_min, v.sueldo_max,
                        v.fuente_sueldo, v.candidatura_rapida, v.url_postulacion_externa,
                        v.habilidades, v.buscamos, v.funciones, v.publicada_en, v.estado
                 FROM vacantes v
@@ -179,7 +186,7 @@ static void AddFilters(
     MySqlCommand command,
     string? search,
     string? location,
-    bool? remote,
+    string? modality,
     string? companyId,
     string? status,
     IReadOnlyList<string> companyMatchIds,
@@ -187,7 +194,7 @@ static void AddFilters(
 {
     command.Parameters.Add("@q", MySqlDbType.VarChar).Value = (object?)search ?? DBNull.Value;
     command.Parameters.Add("@location", MySqlDbType.VarChar).Value = (object?)location ?? DBNull.Value;
-    command.Parameters.Add("@remote", MySqlDbType.Bool).Value = (object?)remote ?? DBNull.Value;
+    command.Parameters.Add("@modality", MySqlDbType.VarChar).Value = (object?)modality ?? DBNull.Value;
     command.Parameters.Add("@companyId", MySqlDbType.VarChar).Value = (object?)companyId ?? DBNull.Value;
     command.Parameters.Add("@status", MySqlDbType.VarChar).Value = (object?)status ?? DBNull.Value;
     for (var index = 0; index < companyMatchIds.Count; index++)
@@ -257,7 +264,7 @@ static JobRow ReadJobRow(MySqlDataReader reader)
         reader.GetString("empresa_id"),
         reader.GetString("titulo"),
         reader.GetString("ubicacion"),
-        reader.GetBoolean("es_remoto"),
+        reader.GetString("modalidad"),
         NullableInt32(reader, "sueldo_min"),
         NullableInt32(reader, "sueldo_max"),
         salarySource,
@@ -302,7 +309,7 @@ internal sealed record JobRow(
     string CompanyId,
     string Title,
     string Location,
-    bool Remote,
+    string Modality,
     int? SalaryMin,
     int? SalaryMax,
     string SalarySource,
@@ -319,7 +326,7 @@ internal sealed record JobRow(
         Title,
         Location,
         company,
-        Remote,
+        Modality,
         SalaryMin,
         SalaryMax,
         SalarySource,
@@ -336,7 +343,7 @@ internal sealed record JobDto(
     string Title,
     string Location,
     CompanySummaryDto Company,
-    bool Remote,
+    string Modality,
     int? SalaryMin,
     int? SalaryMax,
     string SalarySource,

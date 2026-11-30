@@ -16,7 +16,7 @@ export interface ApiErrorResponse {
 export interface JobSearchParams {
   q?: string;
   l?: string;
-  remote?: boolean;
+  modality?: 'presencial' | 'hibrido' | 'remoto';
   companyId?: string;
   status?: 'open' | 'closed';
   page?: number;
@@ -39,7 +39,7 @@ export interface JobApiDto {
   title: string;
   location: string;
   company: JobCompanySummaryDto;
-  remote: boolean;
+  modality: 'presencial' | 'hibrido' | 'remoto';
   salaryMin: number | null;
   salaryMax: number | null;
   salarySource: SalarySource;

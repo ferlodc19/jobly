@@ -36,6 +36,19 @@ function formatCompanyType(type?: string) {
   return type?.replace('Empresa ', '') ?? 'No especificado';
 }
 
+function formatJobLocationAndModality(job: JobWithCompanyMeta) {
+  const modalityLabel = job.modality === 'hibrido'
+    ? 'Híbrido'
+    : job.modality === 'remoto'
+      ? 'Remoto'
+      : 'Presencial';
+  const location = job.location.trim();
+
+  return location.toLocaleLowerCase('es-MX') === modalityLabel.toLocaleLowerCase('es-MX')
+    ? location
+    : `${location} · ${modalityLabel}`;
+}
+
 function salarySlug(value: string) {
   return value.toLocaleLowerCase('es-MX').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
@@ -308,7 +321,7 @@ export function CompanyProfilePage() {
                     <div>
                       <h3 className="font-semibold text-ink hover:text-green-700">{job.title}</h3>
                       <p className="mt-1 text-sm text-ink-2">
-                        {job.location} · {job.modality === 'hibrido' ? 'Híbrido' : job.modality === 'remoto' ? 'Remoto' : 'Presencial'}
+                        {formatJobLocationAndModality(job)}
                       </p>
                     </div>
                     <span className="shrink-0 text-sm font-semibold text-ink">

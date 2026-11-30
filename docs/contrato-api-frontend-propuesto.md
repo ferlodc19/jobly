@@ -35,13 +35,13 @@ Tanto el listado como el detalle devuelven el modelo `Company` en camelCase: `id
 
 | Metodo y ruta implementados | Uso | Parametros |
 |---|---|---|
-| `GET /api/jobs` | Buscar vacantes | `q`, `l`, `remote`, `companyId`, `status`, `page`, `pageSize` |
+| `GET /api/jobs` | Buscar vacantes | `q`, `l`, `modality`, `companyId`, `status`, `page`, `pageSize` |
 | `GET /api/jobs/{id}` | Ver detalle de vacante | `id` |
 | `GET /api/jobs/saved` | Listar guardados de la sesión | `page`, `pageSize` opcionales |
 | `PUT /api/jobs/{id}/saved` | Guardar vacante (idempotente) | Sin cuerpo |
 | `DELETE /api/jobs/{id}/saved` | Quitar guardado | Sin cuerpo |
 
-La respuesta de vacantes usa un DTO normalizado a camelCase: `id`, `title`, `location`, `company` (`id`, `slug`, `name`, `logoUrl`, `rating`, `industry`, `hq`, `size`), `remote`, `salaryMin`, `salaryMax`, `salarySource`, `quickApply`, `externalUrl`, `skills`, `lookingFor`, `responsibilities`, `postedAt` y `status`. Los salarios admiten `null`; `status` se limita a `open` o `closed`. El frontend deriva `applyMethod`: una URL externa HTTP/HTTPS valida prevalece sobre `quickApply`. `q` busca en titulo, habilidades, requisitos, funciones y empresas; `l` busca en la ubicacion, y `remote` acepta `true` o `false`.
+La respuesta de vacantes usa un DTO normalizado a camelCase: `id`, `title`, `location`, `company` (`id`, `slug`, `name`, `logoUrl`, `rating`, `industry`, `hq`, `size`), `modality`, `salaryMin`, `salaryMax`, `salarySource`, `quickApply`, `externalUrl`, `skills`, `lookingFor`, `responsibilities`, `postedAt` y `status`. Los salarios admiten `null`; `status` se limita a `open` o `closed`. El frontend deriva `applyMethod`: una URL externa HTTP/HTTPS valida prevalece sobre `quickApply`. `q` busca en titulo, habilidades, requisitos, funciones y empresas; `l` busca en la ubicacion, y `modality` acepta `presencial`, `hibrido` o `remoto`.
 
 Jobs no consulta directamente la tabla `empresas`: solicita los resumenes requeridos al endpoint interno `GET /internal/companies/summaries?ids=...` y ensambla la respuesta. El frontend usa `GET /api/companies` y `GET /api/companies/{slug}`.
 
@@ -53,7 +53,7 @@ Los endpoints de Jobs devuelven el DTO de frontend normalizado en camelCase con 
 |---|---|---|
 | `id`, `empresa_id` | `id`, `company.id` | IDs opacos y consistentes con las respuestas de empresas, reseñas y salarios. `company.slug` debe coincidir con `empresas.slug` para construir el enlace al perfil. |
 | API interna de Companies | `company` | Jobs obtiene el resumen por HTTP para no consultar directamente la tabla `empresas`. |
-| `es_remoto` | `remote`; el mapper deriva `modality` | `true` se muestra como remoto y `false` como presencial. SQL no distingue híbrido; el API inicial no debe inventarlo. |
+| `modalidad` (`presencial`, `hibrido`, `remoto`) | `modality` y `remote` en el modelo de UI | El API devuelve la modalidad explicita. El mapper conserva `remote` como dato derivado (`true` solo para `remoto`); el filtro usa `modality`. |
 | No hay columnas | `schedule`, `experienceLevel` del modelo de UI | No se incluyen en el DTO inicial y el mapper los deja como `null`; agregar filtros reales cuando exista fuente acordada. |
 | `sueldo_min`, `sueldo_max` nullable | `salaryMin`, `salaryMax` nullable | Devolver nulos y mostrar sueldo parcial o no especificado. |
 | `fuente_sueldo` (`empleador`, `estimacion`) | `salarySource` (`employer`, `estimate`) | El backend traduce el enum SQL al enum inglés de API/TypeScript. |

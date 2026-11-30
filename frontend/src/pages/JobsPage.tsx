@@ -32,6 +32,12 @@ function formatSalaryLine(job: JobWithCompanyMeta): string {
   return `${range} ${sourceLabel}`;
 }
 
+function formatModalityLabel(modality: WorkModality): string {
+  if (modality === 'hibrido') return 'Híbrido';
+  if (modality === 'remoto') return 'Remoto';
+  return 'Presencial';
+}
+
 export function JobsPage() {
   const [searchParams] = useSearchParams();
   const { savedIds, toggleSaveJob } = useSavedJobs();
@@ -54,11 +60,7 @@ export function JobsPage() {
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [qualificationsNotice, setQualificationsNotice] = useState(false);
 
-  const remoteFilter = selectedModality === 'remoto'
-    ? true
-    : selectedModality === 'presencial'
-      ? false
-      : undefined;
+  const modalityFilter = selectedModality === 'all' ? undefined : selectedModality;
 
   useEffect(() => {
     let active = true;
@@ -68,7 +70,7 @@ export function JobsPage() {
       getJobs({
         q: query.trim() || undefined,
         l: locationQuery.trim() || undefined,
-        remote: remoteFilter,
+        modality: modalityFilter,
         status: 'open',
         page,
         pageSize: PAGE_SIZE,
@@ -91,7 +93,7 @@ export function JobsPage() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [query, locationQuery, remoteFilter, page, refreshKey]);
+  }, [query, locationQuery, modalityFilter, page, refreshKey]);
 
   const activeJob: JobWithCompanyMeta | undefined = useMemo(() => {
     return jobs.find((job) => job.id === selectedJobId) ?? jobs[0];
@@ -219,7 +221,7 @@ export function JobsPage() {
           <div className="mx-auto flex max-w-container flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-16">
             {(
               [
-                { id: 'all', label: 'Todos los modelos' },
+                { id: 'all', label: 'Todas las modalidades' },
                 { id: 'remoto', label: 'Remoto' },
                 { id: 'hibrido', label: 'Híbrido' },
                 { id: 'presencial', label: 'Presencial' },
@@ -229,13 +231,11 @@ export function JobsPage() {
                 key={item.id}
                 type="button"
                 onClick={() => { setSelectedModality(item.id); setPage(1); }}
-                disabled={item.id === 'hibrido'}
-                title={item.id === 'hibrido' ? 'Aún no hay datos de modalidad híbrida en el catálogo.' : undefined}
                 className={`h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
                   selectedModality === item.id
                     ? 'border-ink bg-ink text-white'
                     : 'border-line-strong bg-white text-ink hover:bg-field'
-                } disabled:cursor-not-allowed disabled:opacity-50`}
+                }`}
               >
                 {item.label}
               </button>
@@ -340,7 +340,9 @@ export function JobsPage() {
                     <h2 className="mt-2 text-[15px] font-bold leading-snug text-ink">
                       {job.title}
                     </h2>
-                    <p className="mt-0.5 text-[12px] text-ink-2">{job.location}</p>
+                    <p className="mt-0.5 text-[12px] text-ink-2">
+                      {job.location} <span aria-hidden="true">·</span> {formatModalityLabel(job.modality)}
+                    </p>
                     <p className="mt-0.5 text-[12px] leading-snug text-ink-2">
                       {formatSalaryLine(job)}
                     </p>
@@ -409,6 +411,9 @@ export function JobsPage() {
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-field px-2.5 py-1 text-[12px] font-semibold text-ink">
                       {activeJob.location}
+                    </span>
+                    <span className="rounded-md bg-field px-2.5 py-1 text-[12px] font-semibold text-ink">
+                      {formatModalityLabel(activeJob.modality)}
                     </span>
                     <span className="rounded-md bg-field px-2.5 py-1 text-[12px] font-medium text-ink-2">
                       {formatSalaryLine(activeJob)}

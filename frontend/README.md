@@ -1,6 +1,6 @@
 # Frontend de Jobly
 
-Aplicaci&oacute;n de demostraci&oacute;n construida con React, TypeScript, Vite y Tailwind CSS. Las pantallas usan datos locales de muestra; el frontend todav&iacute;a no consume la API ni ofrece autenticaci&oacute;n real.
+Aplicaci&oacute;n construida con React, TypeScript, Vite y Tailwind CSS. Inicio, empleos y empresas consultan sus cat&aacute;logos mediante la API; el acceso y las operaciones autenticadas a&uacute;n son demostrativos.
 
 ## Requisitos
 
@@ -30,8 +30,8 @@ npm run build
 
 | Ruta | Estado |
 |---|---|
-| `/` | Inicio con vacantes y empresas de muestra |
-| `/empleos` | Busqueda y detalle conectados a la API de Jobs; guardados y postulaciones se mantienen locales |
+| `/` | Vacantes destacadas y empresas consultadas desde la API; sueldos y otras secciones siguen siendo de muestra |
+| `/empleos` | B&uacute;squeda, detalle y filtros por modalidad conectados a la API de Jobs; guardados y postulaciones se mantienen locales |
 | `/guardados` | Pestañas de vacantes guardadas y postulaciones de demostración (almacenamiento local) |
 | `/alertas` | Activación local de alertas de demostración; no envía avisos |
 | `/empresas` | Buscador y listado conectados a la API de Companies |
@@ -49,7 +49,7 @@ El acceso y las postulaciones todav&iacute;a son demostraciones: el clic de post
 
 ## Variables de entorno
 
-`.env.example` incluye `VITE_API_URL` para el gateway. `apiClient.ts` centraliza JSON, cookies de sesion y errores; `jobsApi.ts` y `companiesApi.ts` alimentan las pantallas de empleos y empresas. `savedJobsApi.ts` queda preparado, pero Guardados espera los endpoints autenticados. El inicio y otras secciones aun usan datos de muestra.
+`.env.example` incluye `VITE_API_URL` para el gateway. `apiClient.ts` centraliza JSON, cookies de sesion y errores; `jobsApi.ts` y `companiesApi.ts` alimentan las pantallas de empleos y empresas. `savedJobsApi.ts` queda preparado, pero Guardados espera los endpoints autenticados. Inicio, empleos y empresas usan `jobsApi.ts` y `companiesApi.ts`; sueldos, rese&ntilde;as, alertas, acceso y otras secciones a&uacute;n contienen datos de muestra.
 
 ## Contenedor
 

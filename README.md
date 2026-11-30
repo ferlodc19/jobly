@@ -6,14 +6,14 @@ Jobly es un prototipo de plataforma de empleo. Reúne una interfaz para explorar
 
 ## Funcionalidades actuales
 
-- Inicio con vacantes de muestra; busqueda y detalle de empleos desde la API; guardados y postulaciones siguen en el navegador.
+- Inicio con vacantes y empresas desde la API; busqueda y detalle de empleos tambien consultan la API. Guardados y postulaciones siguen en el navegador.
 - Pestañas para vacantes guardadas y postulaciones de demostración; ambas se conservan en el navegador y no se envían a empresas.
 - Listado y perfiles de empresas desde la API; resenas y entrevistas aun usan datos de muestra.
 - Consulta de sueldos y alertas como demostraciones locales.
 - Pantallas de inicio de sesión, registro y recuperación sin autenticación conectada.
 - Páginas de privacidad, términos, ayuda y una página 404.
 
-El frontend todavía no consume el gateway. No ingreses contraseñas ni datos personales reales en las pantallas de demostración.
+El frontend consume el gateway para vacantes y empresas. No ingreses contraseñas ni datos personales reales en las pantallas de demostración: el acceso y las operaciones de escritura aún no están conectados.
 
 ## Tecnologías
 
@@ -111,7 +111,7 @@ Ejecuta Companies, Jobs y el gateway en terminales separadas. Companies y Jobs r
 - El gateway enruta `/api/identity`, `/api/companies`, `/api/jobs`, `/api/reviews` y `/api/salaries` a sus servicios.
 - Companies y Jobs consultan MySQL 8.0 en modo de solo lectura. Jobs obtiene los resumenes de empresas mediante el API de Companies.
 - Identity, Reviews y Salaries siguen limitados a salud y ping; login, guardados autenticados, JWT, RabbitMQ y operaciones de escritura estan pendientes.
-- Las pantallas de empleos y empresas consumen sus servicios HTTP; inicio, guardados, acceso, resenas y otras secciones aun usan datos de muestra.
+- El inicio, empleos y empresas consumen sus servicios HTTP para vacantes y empresas; guardados, acceso, resenas, sueldos y otras secciones aun usan datos de muestra.
 
 ## Documentación
 
