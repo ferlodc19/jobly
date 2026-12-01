@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import { cvApi, type CvEducation, type CvExperience, type CvProfileInput } from '../services/cvApi';
@@ -26,7 +26,7 @@ export function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [saveSuccessOpen, setSaveSuccessOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -88,7 +88,7 @@ export function ProfilePage() {
     const accountId = account.id;
     setSaving(true);
     setError('');
-    setNotice('');
+    setSaveSuccessOpen(false);
     setFieldErrors({});
     const input: CvProfileInput = {
       ...profile,
@@ -127,7 +127,7 @@ export function ProfilePage() {
       });
       setSkillsText(saved.skills.join(', '));
       setProfileOwnerId(accountId);
-      setNotice('Tu CV quedó guardado y estará disponible para tus próximas postulaciones.');
+      setSaveSuccessOpen(true);
     } catch (saveError) {
       if (saveError instanceof ApiError && saveError.fieldErrors) setFieldErrors(saveError.fieldErrors);
       setError(saveError instanceof Error ? saveError.message : 'No se pudo guardar tu CV. Intenta de nuevo.');
@@ -165,8 +165,6 @@ export function ProfilePage() {
         </header>
 
         {error && <p className="mb-5 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
-        {notice && <p className="mb-5 rounded-lg border border-green-200 bg-white px-4 py-3 text-sm text-green-800" role="status">{notice}</p>}
-
         <form onSubmit={handleSave} className="space-y-5">
           <section className="rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7">
             <h2 className="text-xl font-bold text-ink">Información principal</h2>
@@ -265,10 +263,19 @@ export function ProfilePage() {
             {profile.education.length > 0 && <div className="mt-5"><h3 className="text-sm font-bold text-ink">Educación</h3><ul className="mt-2 space-y-2">{profile.education.map((item, index) => <li key={index}><p className="text-sm font-semibold text-ink">{item.program || 'Programa'} · {item.institution || 'Institución'}</p><p className="text-xs text-ink-2">{[item.start, item.end].filter(Boolean).join(' · ')}</p></li>)}</ul></div>}
           </section>
 
-          <aside className="rounded-xl border border-line bg-amber-50 p-4 text-sm leading-6 text-amber-950">Jobly es un prototipo acad&eacute;mico. Usa datos ficticios y no incluyas domicilio, fecha de nacimiento, identificaciones ni otros datos sensibles. Tu CV solo se comparte con el reclutador cuando lo adjuntas a una postulaci&oacute;n interna; no tiene URL p&uacute;blica y a&uacute;n no admite archivos PDF.</aside>
           <div className="flex justify-end pb-4"><button type="submit" disabled={saving} className="inline-flex h-12 items-center justify-center rounded-lg bg-black px-7 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar CV'}</button></div>
         </form>
       </div>
+      {saveSuccessOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4 py-6" role="presentation">
+          <section className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl sm:p-8" role="dialog" aria-modal="true" aria-labelledby="cv-saved-title" aria-describedby="cv-saved-message">
+            <CheckCircle2 className="mx-auto h-12 w-12 text-green-700" aria-hidden="true" />
+            <h2 id="cv-saved-title" className="mt-4 text-xl font-bold text-ink">CV guardado con éxito</h2>
+            <p id="cv-saved-message" className="mt-2 text-sm leading-6 text-ink-2">Tu CV está listo para reutilizarlo en tus próximas postulaciones.</p>
+            <button type="button" autoFocus onClick={() => setSaveSuccessOpen(false)} className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white transition-colors hover:bg-ink sm:w-auto">Entendido</button>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

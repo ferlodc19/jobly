@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Bookmark, Bell, CircleHelp, CircleUser, LogOut, MessageSquareText, ShieldCheck, UserRound } from 'lucide-react';
 import { Logo } from './Logo';
 import { useSavedJobs } from '../context/useSavedJobs';
@@ -7,11 +7,18 @@ import { useAuth } from '../context/useAuth';
 import { alertsApi, type JobNotificationDto } from '../services/alertsApi';
 
 export function Navbar() {
+  const location = useLocation();
   const { savedIds } = useSavedJobs();
   const { account, logout } = useAuth();
   const [logoutError, setLogoutError] = useState('');
   const [notifications, setNotifications] = useState<JobNotificationDto[]>([]);
   const [notificationError, setNotificationError] = useState('');
+
+  useEffect(() => {
+    document.querySelectorAll('header details[open]').forEach((menu) => {
+      menu.removeAttribute('open');
+    });
+  }, [location.pathname, location.search, location.hash]);
 
   async function refreshNotifications() {
     if (!account) return;

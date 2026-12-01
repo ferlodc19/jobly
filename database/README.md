@@ -1,6 +1,6 @@
 # Base de datos de Jobly
 
-Jobly utiliza MySQL 8.0 en la base `jobly_db`. Una instalación nueva se crea desde `init/01-jobly.sql`; el archivo contiene el esquema y los datos de demostración sintéticos. No incluyas datos personales reales ni contraseñas en los scripts SQL.
+Jobly utiliza MySQL 8.0 en la base `jobly_db`. Una instalación nueva carga `init/01-jobly.sql` (esquema y datos iniciales) y después `init/02-empleos-demostracion.sql` (empresas y vacantes variadas). Los registros son sintéticos. No incluyas datos personales reales ni contraseñas en los scripts SQL.
 
 ## Dominios
 
@@ -23,6 +23,7 @@ Las migraciones recientes agregan:
 - relación reclutador-empresa y soporte para administrar vacantes y candidaturas;
 - roles de moderación, votos útiles, estados de moderación para reseñas, sueldos y entrevistas;
 - alertas de empleo y notificaciones.
+- empresas y vacantes de demostración para sectores diversos.
 
 Si el proyecto se ejecuta con Docker, la aplicación de migraciones y la reconstrucción de servicios deben realizarse de forma coordinada. Usa solo el usuario de base de datos local definido en `.env`; ese archivo está ignorado por Git.
 
