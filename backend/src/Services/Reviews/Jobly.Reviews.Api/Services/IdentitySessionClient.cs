@@ -23,7 +23,7 @@ public sealed class IdentitySessionClient(HttpClient httpClient)
             return null;
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "api/identity/me");
-        request.Headers.TryAddWithoutValidation("Cookie", $"jobly.session={sessionToken}");
+        request.Headers.TryAddWithoutValidation("Cookie", $"jobly_session={sessionToken}");
         using var response = await httpClient.SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Unauthorized) return null;
         response.EnsureSuccessStatusCode();

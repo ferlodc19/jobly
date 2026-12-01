@@ -83,7 +83,6 @@ export function Navbar() {
     { to: '/empleos', label: 'Empleos', end: false },
     { to: '/empresas', label: 'Empresas', end: false },
     { to: '/sueldos', label: 'Sueldos', end: false },
-    { to: '/para-empresas', label: 'Para empresas', end: false },
   ];
 
   return (
@@ -227,7 +226,7 @@ export function Navbar() {
       {/* Navegación secundaria visible en móvil */}
       <nav
         aria-label="Navegación móvil"
-        className="flex md:hidden items-center justify-start gap-5 overflow-x-auto border-t border-line h-12 px-4 bg-white"
+        className="flex md:hidden items-center justify-center gap-5 overflow-x-auto border-t border-line h-12 px-4 bg-white"
       >
         {navItems.map((item) => (
           <NavLink

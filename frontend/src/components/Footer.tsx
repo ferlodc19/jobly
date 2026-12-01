@@ -10,6 +10,9 @@ export function Footer() {
         </Link>
 
         <div className="flex flex-wrap items-center justify-center gap-6 text-[13px] text-ink-2">
+          <Link to="/para-empresas" className="hover:text-green-700 transition-colors">
+            Para empresas
+          </Link>
           <Link to="/privacidad" className="hover:text-green-700 transition-colors">
             Privacidad
           </Link>

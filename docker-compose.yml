@@ -48,11 +48,14 @@ services:
       RabbitMQ__User: ${RABBITMQ_USER}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
       Jwt__Key: ${JWT_KEY}
-      Smtp__Host: mailpit
-      Smtp__Port: 1025
-      Smtp__FromAddress: no-reply@jobly.local
-      Smtp__FromName: Jobly
-      PasswordReset__FrontendUrl: http://localhost:3000/acceso
+      Smtp__Host: ${SMTP_HOST:-mailpit}
+      Smtp__Port: ${SMTP_PORT:-1025}
+      Smtp__FromAddress: ${SMTP_FROM_ADDRESS:-no-reply@jobly.local}
+      Smtp__FromName: ${SMTP_FROM_NAME:-Jobly}
+      Smtp__EnableSsl: ${SMTP_ENABLE_SSL:-false}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      PasswordReset__FrontendUrl: ${FRONTEND_URL:-http://localhost:3000/acceso}
       SeedAccounts__ModeratorEmail: ${MODERATOR_SEED_EMAIL:-moderator@jobly.test}
       SeedAccounts__ModeratorPassword: ${MODERATOR_SEED_PASSWORD:-}
     ports:
@@ -153,8 +156,7 @@ services:
     build: ./backend/src/Gateway/Jobly.Gateway
     environment:
       Services__IdentityBaseUrl: http://identity:8080
-      Cors__Origins__0: http://localhost:5173
-      Cors__Origins__1: http://localhost:3000
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
     ports:
       - "5000:8080"
     depends_on:

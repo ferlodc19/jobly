@@ -11,6 +11,9 @@ public sealed class SmtpPasswordResetEmailSender(IConfiguration configuration) :
     private readonly string _fromAddress = configuration["Smtp:FromAddress"] ?? "no-reply@jobly.local";
     private readonly string _fromName = configuration["Smtp:FromName"] ?? "Jobly";
     private readonly string _frontendUrl = configuration["PasswordReset:FrontendUrl"] ?? "http://localhost:3000/acceso";
+    private readonly bool _enableSsl = configuration.GetValue("Smtp:EnableSsl", false);
+    private readonly string? _username = configuration["Smtp:Username"];
+    private readonly string? _password = configuration["Smtp:Password"];
 
     public async Task SendAsync(PasswordResetEmail email, CancellationToken cancellationToken)
     {
@@ -18,7 +21,11 @@ public sealed class SmtpPasswordResetEmailSender(IConfiguration configuration) :
         using var smtpClient = new SmtpClient(_host, _port)
         {
             DeliveryMethod = SmtpDeliveryMethod.Network,
-            EnableSsl = false,
+            EnableSsl = _enableSsl,
+            UseDefaultCredentials = false,
+            Credentials = string.IsNullOrWhiteSpace(_username)
+                ? null
+                : new NetworkCredential(_username, _password ?? string.Empty),
             Timeout = 10_000,
         };
 

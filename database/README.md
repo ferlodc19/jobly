@@ -1,6 +1,6 @@
 # Base de datos de Jobly
 
-Jobly utiliza MySQL 8.0 en la base `jobly_db`. Una instalación nueva carga `init/01-jobly.sql` (esquema y datos iniciales) y después `init/02-empleos-demostracion.sql` (empresas y vacantes variadas). Los registros son sintéticos. No incluyas datos personales reales ni contraseñas en los scripts SQL.
+Jobly utiliza MySQL 8.0 en la base `jobly_db`. Una instalación nueva carga `init/01-jobly.sql` (esquema y datos iniciales) y después `init/02-empleos-demostracion.sql` (36 empresas, 36 vacantes variadas y tres reseñas aprobadas de muestra por empresa, incluidas seis vacantes remotas de tecnología). Los contadores de reseñas son agregados sintéticos y pueden representar más opiniones que las filas de muestra guardadas. No incluyas datos personales reales ni contraseñas en los scripts SQL.
 
 ## Dominios
 

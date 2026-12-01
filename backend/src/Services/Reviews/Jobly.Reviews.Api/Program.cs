@@ -538,7 +538,7 @@ static async Task<SessionLookup> FindCurrentUserAsync(
     IdentitySessionClient identity,
     CancellationToken cancellationToken)
 {
-    if (!httpContext.Request.Cookies.TryGetValue("jobly.session", out var sessionToken))
+    if (!httpContext.Request.Cookies.TryGetValue("jobly_session", out var sessionToken))
         return new SessionLookup(null, false);
     try
     {
@@ -560,7 +560,7 @@ static async Task<SessionLookup> FindCurrentUserAsync(
 
 static async Task<string?> FindOptionalUserIdAsync(HttpContext context, IdentitySessionClient identity, CancellationToken cancellationToken)
 {
-    if (!context.Request.Cookies.TryGetValue("jobly.session", out var token)) return null;
+    if (!context.Request.Cookies.TryGetValue("jobly_session", out var token)) return null;
     try { return (await identity.GetAccountAsync(token, cancellationToken))?.Id; }
     catch (HttpRequestException) { return null; }
     catch (JsonException) { return null; }
@@ -619,7 +619,8 @@ static Dictionary<string, string> ValidateInterview(CreateInterviewRequest reque
     var errors = new Dictionary<string, string>();
     if (string.IsNullOrWhiteSpace(request.JobTitle) || request.JobTitle.Trim().Length > 150) errors["jobTitle"] = "Escribe un puesto de hasta 150 caracteres.";
     if (string.IsNullOrWhiteSpace(request.Location) || request.Location.Trim().Length > 120) errors["location"] = "Escribe una ubicación general de hasta 120 caracteres.";
-    if (!DateOnly.TryParse(request.Date, out _)) errors["date"] = "Selecciona una fecha válida.";
+    if (!DateOnly.TryParse(request.Date, out var interviewDate) || interviewDate > DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-6)))
+        errors["date"] = "Selecciona una fecha válida que no sea futura.";
     if (request.Outcome is not ("accepted" or "declined" or "no_offer")) errors["outcome"] = "Selecciona un resultado válido.";
     if (request.Experience is not ("positive" or "neutral" or "negative")) errors["experience"] = "Selecciona una experiencia válida.";
     if (request.Difficulty is not ("easy" or "medium" or "hard")) errors["difficulty"] = "Selecciona una dificultad válida.";

@@ -5,7 +5,7 @@ namespace Jobly.Jobs.Api.Services;
 
 public sealed class IdentitySessionClient(HttpClient httpClient)
 {
-    private const string SessionCookieName = "jobly.session";
+    private const string SessionCookieName = "jobly_session";
 
     public async Task<IdentityAccount?> GetAccountAsync(string sessionToken, CancellationToken cancellationToken)
     {

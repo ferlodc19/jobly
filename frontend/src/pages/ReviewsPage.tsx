@@ -38,7 +38,7 @@ export function ReviewsPage() {
       setError('');
       try {
         const companyResult = await getCompany(slug);
-        const reviewResult = await reviewsApi.byCompany({ companyId: companyResult.id, page: 1, pageSize: 100 });
+        const reviewResult = await reviewsApi.byCompany({ companyId: companyResult.id, page: 1, pageSize: 3 });
         if (!active) return;
         setCompany(companyResult);
         setReviews(reviewResult.items);
@@ -70,9 +70,7 @@ export function ReviewsPage() {
     );
   }
 
-  const averageRating = reviews.length
-    ? reviews.reduce((total, review) => total + review.rating, 0) / reviews.length
-    : 0;
+  const averageRating = company.rating;
 
   async function toggleHelpful(reviewId: string) {
     if (!account) return;
@@ -105,8 +103,9 @@ export function ReviewsPage() {
           </div>
           <div className="mt-6 inline-flex items-center gap-2 rounded-lg bg-field px-4 py-3">
             <Rating value={averageRating} />
-            <span className="text-sm text-ink-2">Promedio de {reviews.length} reseñas aprobadas</span>
+            <span className="text-sm text-ink-2">Promedio general de {company.counts.reviews.toLocaleString('es-MX')} reseñas</span>
           </div>
+          <p className="mt-2 text-sm text-ink-2">Mostrando las {reviews.length} reseñas aprobadas más recientes.</p>
         </div>
       </section>
 

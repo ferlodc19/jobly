@@ -992,9 +992,9 @@ static Dictionary<string, string> ValidateCreateJob(CreateJobRequest request)
         errors["location"] = "Escribe una ubicación de hasta 120 caracteres.";
     if (request.Modality is not ("presencial" or "hibrido" or "remoto"))
         errors["modality"] = "Selecciona presencial, híbrido o remoto.";
-    if (request.SalaryMin is < 0 || request.SalaryMax is < 0 ||
+    if (request.SalaryMin is <= 0 || request.SalaryMax is <= 0 ||
         (request.SalaryMin is not null && request.SalaryMax is not null && request.SalaryMin > request.SalaryMax))
-        errors["salaryMin"] = "El salario mínimo debe ser menor o igual al máximo.";
+        errors["salaryMin"] = "Los salarios deben ser mayores que cero y el mínimo no puede superar al máximo.";
     ValidateJobList(request.Skills, "skills", 30, 60, errors);
     ValidateJobList(request.LookingFor, "lookingFor", 20, 240, errors);
     ValidateJobList(request.Responsibilities, "responsibilities", 20, 500, errors);
@@ -1041,7 +1041,7 @@ static async Task<SessionLookup> FindCurrentUserAsync(
     IdentitySessionClient identity,
     CancellationToken cancellationToken)
 {
-    if (!httpContext.Request.Cookies.TryGetValue("jobly.session", out var sessionToken))
+    if (!httpContext.Request.Cookies.TryGetValue("jobly_session", out var sessionToken))
         return new SessionLookup(null, false);
 
     try

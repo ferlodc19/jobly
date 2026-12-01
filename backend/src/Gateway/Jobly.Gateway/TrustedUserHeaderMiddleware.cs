@@ -5,7 +5,7 @@ namespace Jobly.Gateway;
 
 public sealed class TrustedUserHeaderMiddleware(RequestDelegate next, IHttpClientFactory clients)
 {
-    private const string SessionCookie = "jobly.session";
+    private const string SessionCookie = "jobly_session";
 
     public async Task InvokeAsync(HttpContext context)
     {

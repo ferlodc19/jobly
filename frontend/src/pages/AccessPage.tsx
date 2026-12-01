@@ -34,9 +34,15 @@ export function AccessPage() {
     setNotice('');
     setIsSubmitting(true);
     try {
+      const email = String(formData.get('email') ?? '').trim().toLowerCase();
       if (mode === 'recover') {
-        const result = await authApi.forgotPassword({ email: String(formData.get('email') ?? '') });
+        const result = await authApi.forgotPassword({ email });
         setNotice(result.message);
+        return;
+      }
+
+      if ((mode === 'register' || mode === 'reset') && !String(formData.get(mode === 'reset' ? 'newPassword' : 'password') ?? '').trim()) {
+        setNotice('La contrase\\u00f1a no puede contener únicamente espacios.');
         return;
       }
 
@@ -61,13 +67,13 @@ export function AccessPage() {
       if (mode === 'register') {
         await register({
           name: String(formData.get('name') ?? ''),
-          email: String(formData.get('email') ?? ''),
+          email,
           password: String(formData.get('password') ?? ''),
           legalConsent: formData.get('legal-consent') === 'on',
         });
       } else {
         await login({
-          email: String(formData.get('email') ?? ''),
+          email,
           password: String(formData.get('password') ?? ''),
         });
       }

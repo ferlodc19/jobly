@@ -1,12 +1,14 @@
 using System.Security.Cryptography;
 using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Jobly.Identity.Api.Services;
 using MySqlConnector;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Default");
-const string sessionCookieName = "jobly.session";
+const string sessionCookieName = "jobly_session";
+var secureSessionCookie = !builder.Environment.IsDevelopment();
 const string privacyNoticeVersion = "2026-11-30";
 const string termsVersion = "2026-11-30";
 var sessionLifetime = TimeSpan.FromDays(7);
@@ -19,8 +21,15 @@ builder.Services.Configure<PasswordHasherOptions>(options =>
 });
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddTransient<IPasswordResetEmailSender, SmtpPasswordResetEmailSender>();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+});
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 
 await SeedModeratorAccountAsync(
     connectionString,
@@ -178,7 +187,7 @@ api.MapPost("/register", async (
 
         var sessionToken = await CreateSessionAsync(connection, account.Id, sessionLifetime, transaction, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        AppendSessionCookie(httpContext, sessionCookieName, sessionToken, sessionLifetime);
+        AppendSessionCookie(httpContext, sessionCookieName, sessionToken, sessionLifetime, secureSessionCookie);
         return Results.Created("/api/identity/me", ToPublicAccount(account));
     }
     catch (MySqlException exception) when (exception.Number == 1062)
@@ -253,7 +262,7 @@ api.MapPost("/login", async (
 
         await reader.CloseAsync();
         var sessionToken = await CreateSessionAsync(connection, account.Id, sessionLifetime, null, cancellationToken);
-        AppendSessionCookie(httpContext, sessionCookieName, sessionToken, sessionLifetime);
+        AppendSessionCookie(httpContext, sessionCookieName, sessionToken, sessionLifetime, secureSessionCookie);
         return Results.Ok(ToPublicAccount(account));
     }
     catch (MySqlException)
@@ -274,7 +283,7 @@ api.MapGet("/me", async (HttpContext httpContext, CancellationToken cancellation
 
     if (!TryHashSessionToken(rawToken, out var tokenHash))
     {
-        DeleteSessionCookie(httpContext, sessionCookieName);
+        DeleteSessionCookie(httpContext, sessionCookieName, secureSessionCookie);
         return InvalidSession();
     }
 
@@ -291,7 +300,7 @@ api.MapGet("/me", async (HttpContext httpContext, CancellationToken cancellation
 
         if (!await reader.ReadAsync(cancellationToken))
         {
-            DeleteSessionCookie(httpContext, sessionCookieName);
+            DeleteSessionCookie(httpContext, sessionCookieName, secureSessionCookie);
             return InvalidSession();
         }
 
@@ -301,7 +310,7 @@ api.MapGet("/me", async (HttpContext httpContext, CancellationToken cancellation
             reader.GetString("correo"),
             reader.IsDBNull(reader.GetOrdinal("rol")) ? "user" : reader.GetString("rol"));
         var expiresAt = DateTime.SpecifyKind(reader.GetDateTime("expira_en"), DateTimeKind.Utc);
-        AppendSessionCookie(httpContext, sessionCookieName, rawToken, expiresAt - DateTime.UtcNow);
+        AppendSessionCookie(httpContext, sessionCookieName, rawToken, expiresAt - DateTime.UtcNow, secureSessionCookie);
         return Results.Ok(account);
     }
     catch (MySqlException)
@@ -322,7 +331,7 @@ api.MapPost("/logout", async (HttpContext httpContext, CancellationToken cancell
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        DeleteSessionCookie(httpContext, sessionCookieName);
+        DeleteSessionCookie(httpContext, sessionCookieName, secureSessionCookie);
         return Results.NoContent();
     }
     catch (MySqlException)
@@ -525,7 +534,7 @@ api.MapPost("/password/reset", async (
         }
 
         await transaction.CommitAsync(cancellationToken);
-        DeleteSessionCookie(httpContext, sessionCookieName);
+        DeleteSessionCookie(httpContext, sessionCookieName, secureSessionCookie);
         return Results.Ok(new { message = "La contraseña se actualizó. Inicia sesión con tu nueva contraseña." });
     }
     catch (MySqlException exception)
@@ -583,7 +592,10 @@ static void ValidateEmail(string? email, IDictionary<string, string> errors)
     try
     {
         var parsed = new MailAddress(email.Trim());
-        if (!string.Equals(parsed.Address, email.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(parsed.Address, email.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            !parsed.Host.Contains('.') ||
+            parsed.Host[0] == '.' ||
+            parsed.Host[^1] == '.')
         {
             errors["email"] = "Escribe un correo electrónico válido.";
         }
@@ -596,7 +608,7 @@ static void ValidateEmail(string? email, IDictionary<string, string> errors)
 
 static void ValidatePassword(string? password, IDictionary<string, string> errors, string fieldName = "password")
 {
-    if (string.IsNullOrEmpty(password) || password.Length < 8 || password.Length > 128)
+    if (string.IsNullOrWhiteSpace(password) || password.Length < 8 || password.Length > 128)
     {
         errors[fieldName] = "La contraseña debe tener entre 8 y 128 caracteres.";
     }
@@ -813,42 +825,35 @@ static async Task<string> CreateSessionAsync(
     return encodedToken;
 }
 
-static void AppendSessionCookie(HttpContext httpContext, string cookieName, string sessionToken, TimeSpan sessionLifetime)
+static void AppendSessionCookie(HttpContext httpContext, string cookieName, string sessionToken, TimeSpan sessionLifetime, bool secure)
 {
     httpContext.Response.Cookies.Delete(cookieName, new CookieOptions
     {
         HttpOnly = true,
-        Secure = true,
+        Secure = secure,
         SameSite = SameSiteMode.Lax,
-        Path = "/api/identity",
+        Path = "/",
     });
     httpContext.Response.Cookies.Append(cookieName, sessionToken, new CookieOptions
     {
         HttpOnly = true,
-        Secure = true,
+        Secure = secure,
         SameSite = SameSiteMode.Lax,
-        Path = "/api",
+        Path = "/",
         IsEssential = true,
         MaxAge = sessionLifetime,
         Expires = DateTimeOffset.UtcNow.Add(sessionLifetime),
     });
 }
 
-static void DeleteSessionCookie(HttpContext httpContext, string cookieName)
+static void DeleteSessionCookie(HttpContext httpContext, string cookieName, bool secure)
 {
     httpContext.Response.Cookies.Delete(cookieName, new CookieOptions
     {
         HttpOnly = true,
-        Secure = true,
+        Secure = secure,
         SameSite = SameSiteMode.Lax,
-        Path = "/api",
-    });
-    httpContext.Response.Cookies.Delete(cookieName, new CookieOptions
-    {
-        HttpOnly = true,
-        Secure = true,
-        SameSite = SameSiteMode.Lax,
-        Path = "/api/identity",
+        Path = "/",
     });
 }
 

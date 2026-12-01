@@ -18,6 +18,8 @@ const difficultyLabels = { easy: 'Fácil', medium: 'Media', hard: 'Difícil' };
 export function InterviewsPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { account } = useAuth();
+  const now = new Date();
+  const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const [company, setCompany] = useState<Company | null>(null);
   const [result, setResult] = useState<InterviewSearchResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,7 +66,7 @@ export function InterviewsPage() {
     const errors: Record<string, string> = {};
     if (!input.jobTitle || input.jobTitle.length > 150) errors.jobTitle = 'Escribe un puesto (máximo 150 caracteres).';
     if (!input.location || input.location.length > 120) errors.location = 'Escribe una ubicación general (máximo 120 caracteres).';
-    if (!input.date) errors.date = 'Selecciona una fecha.';
+    if (!input.date || input.date > localToday) errors.date = 'Selecciona una fecha válida que no sea futura.';
     if (input.description.length < 20 || input.description.length > 5000) errors.description = 'Escribe entre 20 y 5000 caracteres.';
     if (questionLines.length < 1 || questionLines.length > 20) errors.questions = 'Agrega entre 1 y 20 preguntas, una por línea.';
     if (Object.keys(errors).length) { setFieldErrors(errors); return; }
@@ -89,7 +91,7 @@ export function InterviewsPage() {
     {error && <p className="mb-4 rounded-lg border border-red-200 bg-white p-3 text-sm text-red-700" role="alert">{error}</p>}{notice && <p className="mb-4 rounded-lg border border-green-200 bg-white p-3 text-sm text-green-800" role="status">{notice}</p>}
     {formOpen && <section className={`${card} mb-5`}><h2 className="text-xl font-bold text-ink">Comparte una experiencia sintética</h2><p className="mt-2 text-sm text-ink-2">No incluyas nombres, datos de contacto, información confidencial ni experiencias reales.</p><form onSubmit={(event) => { void submit(event); }} className="mt-5 space-y-4">
       <label className="block text-sm font-semibold text-ink">Puesto<input className={input} name="jobTitle" maxLength={150} required />{fieldErrors.jobTitle && <small className="text-red-700">{fieldErrors.jobTitle}</small>}</label>
-      <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-ink">Ubicación general<input className={input} name="location" maxLength={120} required />{fieldErrors.location && <small className="text-red-700">{fieldErrors.location}</small>}</label><label className="block text-sm font-semibold text-ink">Fecha<input className={input} name="date" type="date" required />{fieldErrors.date && <small className="text-red-700">{fieldErrors.date}</small>}</label></div>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-ink">Ubicación general<input className={input} name="location" maxLength={120} required />{fieldErrors.location && <small className="text-red-700">{fieldErrors.location}</small>}</label><label className="block text-sm font-semibold text-ink">Fecha<input className={input} name="date" type="date" max={localToday} required aria-invalid={Boolean(fieldErrors.date)} />{fieldErrors.date && <small className="text-red-700">{fieldErrors.date}</small>}</label></div>
       <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-ink">Resultado<select className={input} name="outcome"><option value="no_offer">Sin oferta</option><option value="accepted">Recibí oferta</option><option value="declined">Rechacé la oferta</option></select></label><label className="block text-sm font-semibold text-ink">Experiencia<select className={input} name="experience"><option value="positive">Positiva</option><option value="neutral">Neutral</option><option value="negative">Negativa</option></select></label></div>
       <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-ink">Dificultad<select className={input} name="difficulty"><option value="medium">Media</option><option value="easy">Fácil</option><option value="hard">Difícil</option></select></label><label className="block text-sm font-semibold text-ink">Origen<select className={input} name="source"><option value="online">En línea</option><option value="referral">Recomendación</option><option value="recruiter">Reclutador</option></select></label></div>
       <label className="block text-sm font-semibold text-ink">Descripción del proceso<textarea className="mt-1.5 min-h-28 w-full rounded-lg border border-line-strong p-3 font-normal outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/15" name="description" minLength={20} maxLength={5000} required />{fieldErrors.description && <small className="text-red-700">{fieldErrors.description}</small>}</label>
