@@ -319,48 +319,36 @@ api.MapGet("/me", async (HttpContext httpContext, CancellationToken cancellation
     }
 });
 
-api.MapPut("/profile", async (AccountProfileUpdateRequest request, HttpContext httpContext, CancellationToken cancellationToken) =>
+api.MapPut("/profile", async (ProfileNameUpdateRequest request, HttpContext httpContext, CancellationToken cancellationToken) =>
 {
     var userId = TrustedUserId(httpContext);
     if (userId is null) return InvalidSession();
-    var errors = ValidateAccountProfileUpdate(request);
-    if (errors.Count > 0) return ValidationFailure(errors);
+    var name = request.Name?.Trim();
+    if (string.IsNullOrWhiteSpace(name) || name.Length > 150)
+        return ValidationFailure(new Dictionary<string, string> { ["name"] = "Escribe un nombre de hasta 150 caracteres." });
 
-    var name = request.Name!.Trim();
-    var email = NormalizeEmail(request.Email!);
     try
     {
         await using var connection = await OpenConnectionAsync(connectionString, cancellationToken);
-        await using var update = new MySqlCommand(
-            "UPDATE usuarios SET nombre=@name, correo=@email WHERE id=@userId",
-            connection);
+        await using var update = new MySqlCommand("UPDATE usuarios SET nombre=@name WHERE id=@userId", connection);
         update.Parameters.AddWithValue("@name", name);
-        update.Parameters.AddWithValue("@email", email);
         update.Parameters.AddWithValue("@userId", userId);
         await update.ExecuteNonQueryAsync(cancellationToken);
 
-        await using var roleCommand = new MySqlCommand("SELECT rol FROM usuarios WHERE id=@userId LIMIT 1", connection);
-        roleCommand.Parameters.AddWithValue("@userId", userId);
-        var role = await roleCommand.ExecuteScalarAsync(cancellationToken);
-        if (role is null) return InvalidSession();
-        return Results.Ok(new PublicAccount(userId, name, email, Convert.ToString(role) ?? "user"));
+        await using var command = new MySqlCommand(
+            "SELECT correo, rol FROM usuarios WHERE id=@userId LIMIT 1",
+            connection);
+        command.Parameters.AddWithValue("@userId", userId);
+        await using var reader = await command.ExecuteReaderAsync(System.Data.CommandBehavior.SingleRow, cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return InvalidSession();
+        return Results.Ok(new PublicAccount(
+            userId,
+            name,
+            reader.GetString("correo"),
+            reader.IsDBNull(reader.GetOrdinal("rol")) ? "user" : reader.GetString("rol")));
     }
-    catch (MySqlException exception) when (exception.Number == 1062)
-    {
-        return ApiFailure(
-            StatusCodes.Status409Conflict,
-            "email_already_registered",
-            "Ese correo ya está asociado a otra cuenta.",
-            new Dictionary<string, string> { ["email"] = "Elige un correo distinto." });
-    }
-    catch (MySqlException)
-    {
-        return StorageUnavailable("No se pudo actualizar tu información. Intenta de nuevo más tarde.");
-    }
-    catch (InvalidOperationException)
-    {
-        return StorageUnavailable("No se pudo actualizar tu información. Intenta de nuevo más tarde.");
-    }
+    catch (MySqlException) { return StorageUnavailable("No se pudo actualizar tu nombre. Intenta de nuevo más tarde."); }
+    catch (InvalidOperationException) { return StorageUnavailable("No se pudo actualizar tu nombre. Intenta de nuevo más tarde."); }
 });
 
 api.MapPost("/logout", async (HttpContext httpContext, CancellationToken cancellationToken) =>
@@ -610,15 +598,6 @@ static Dictionary<string, string> ValidateRegistration(RegisterRequest request)
     }
 
     ValidatePassword(request.Password, errors);
-    return errors;
-}
-
-static Dictionary<string, string> ValidateAccountProfileUpdate(AccountProfileUpdateRequest request)
-{
-    var errors = new Dictionary<string, string>();
-    if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 150)
-        errors["name"] = "Escribe tu nombre (máximo 150 caracteres).";
-    ValidateEmail(request.Email, errors);
     return errors;
 }
 
@@ -947,7 +926,7 @@ sealed class Account(string id, string email, string name)
 }
 
 sealed record RegisterRequest(string? Name, string? Email, string? Password, bool? LegalConsent);
-sealed record AccountProfileUpdateRequest(string? Name, string? Email);
+sealed record ProfileNameUpdateRequest(string? Name);
 sealed record LoginRequest(string? Email, string? Password);
 sealed record ForgotPasswordRequest(string? Email);
 sealed record ResetPasswordRequest(string? Token, string? NewPassword);
