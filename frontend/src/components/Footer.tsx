@@ -6,7 +6,7 @@ export function Footer() {
     <footer className="border-t border-line bg-white mt-16">
       <div className="max-w-container mx-auto px-4 sm:px-6 lg:px-16 py-7 flex flex-col sm:flex-row items-center justify-between gap-4">
         <Link to="/" aria-label="Jobly — Inicio" className="inline-flex items-center">
-          <Logo height={24} />
+          <Logo height={20} />
         </Link>
 
         <div className="flex flex-wrap items-center justify-center gap-6 text-[13px] text-ink-2">

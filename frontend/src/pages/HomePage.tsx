@@ -272,11 +272,11 @@ export function HomePage() {
               </div>
             ) : featuredJobs.length === 0 ? (
               <p className="col-span-full py-6 text-center text-sm text-ink-2">No hay vacantes disponibles por ahora.</p>
-            ) : featuredJobs.map((job) => (
+            ) : featuredJobs.map((job, index) => (
               <Link
                 key={job.id}
                 to={`/empleos?id=${job.id}`}
-                className="group flex flex-col justify-between rounded-lg border border-line bg-white p-5 shadow-card transition-all hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+                className={`group ${index >= 4 ? 'hidden lg:flex' : 'flex'} flex-col justify-between rounded-lg border border-line bg-white p-5 shadow-card transition-all hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700`}
               >
                 <div>
                   <div className="flex items-center gap-2">
@@ -361,10 +361,10 @@ export function HomePage() {
               </div>
             ) : popularCompanies.length === 0 ? (
               <p className="col-span-full py-6 text-center text-sm text-ink-2">No hay empresas disponibles por ahora.</p>
-            ) : popularCompanies.map((company) => (
+            ) : popularCompanies.map((company, index) => (
               <div
                 key={company.id}
-                className="flex flex-col justify-between rounded-lg border border-line bg-white p-5 shadow-card"
+                className={`${index >= 4 ? 'hidden lg:flex' : 'flex'} flex-col justify-between rounded-lg border border-line bg-white p-5 shadow-card`}
               >
                 <Link
                   to={`/empresas/${company.slug}`}
