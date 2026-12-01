@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import type { Account } from '../services/authApi';
@@ -21,6 +21,7 @@ const textareaClass = 'mt-1.5 w-full resize-y rounded-lg border border-line-stro
 
 export function ProfilePage() {
   const { account, loading: authLoading } = useAuth();
+  const accountId = account?.id;
   const [profile, setProfile] = useState<CvProfileInput>(EMPTY_CV);
   const [skillsText, setSkillsText] = useState('');
   const [profileOwnerId, setProfileOwnerId] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function ProfilePage() {
     if (authLoading) return;
     let active = true;
     void Promise.resolve().then(async () => {
-      if (!account) {
+      if (!accountId) {
         if (active) setLoading(false);
         return;
       }
@@ -53,13 +54,13 @@ export function ProfilePage() {
           education: nextProfile.education,
         });
         setSkillsText(nextProfile.skills.join(', '));
-        setProfileOwnerId(account.id);
+        setProfileOwnerId(accountId);
         setError('');
       } catch (loadError) {
         if (active) {
           setProfile(EMPTY_CV);
           setSkillsText('');
-          setProfileOwnerId(account.id);
+          setProfileOwnerId(accountId);
           setError(loadError instanceof Error ? loadError.message : 'No se pudo cargar tu CV.');
         }
       } finally {
@@ -67,7 +68,7 @@ export function ProfilePage() {
       }
     });
     return () => { active = false; };
-  }, [account, authLoading]);
+  }, [accountId, authLoading]);
 
   function updateExperience(index: number, changes: Partial<CvExperience>) {
     setProfile((current) => ({
@@ -286,55 +287,61 @@ export function ProfilePage() {
 function ProfileNameForm({ account }: { account: Account }) {
   const { updateProfileName } = useAuth();
   const [fullName, setFullName] = useState(account.name);
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
-  const [notice, setNotice] = useState('');
+  const saveStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (saveStatusTimer.current) clearTimeout(saveStatusTimer.current);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = fullName.trim();
     if (!name || name.length > 150) {
       setFieldError('Escribe un nombre de hasta 150 caracteres.');
+      setSaveStatus('idle');
       return;
     }
 
-    setSaving(true);
+    if (saveStatusTimer.current) clearTimeout(saveStatusTimer.current);
+    setSaveStatus('saving');
     setError('');
-    setNotice('');
     setFieldError('');
     try {
       const updatedAccount = await updateProfileName({ name });
       setFullName(updatedAccount.name);
-      setNotice('Tu nombre se guardó correctamente.');
+      setSaveStatus('saved');
+      saveStatusTimer.current = setTimeout(() => setSaveStatus('idle'), 2500);
     } catch (saveError) {
+      setSaveStatus('idle');
       if (saveError instanceof ApiError && saveError.fieldErrors?.name) setFieldError(saveError.fieldErrors.name);
       setError(saveError instanceof Error ? saveError.message : 'No se pudo guardar tu nombre. Intenta de nuevo.');
-    } finally {
-      setSaving(false);
     }
   }
 
   return (
     <>
       {error && <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
-      {notice && <p id="profile-name-saved" className="mb-4 rounded-lg border border-green-200 bg-white px-4 py-3 text-sm text-green-800" role="status">{notice}</p>}
-      <form onSubmit={handleSubmit} className="mb-5 rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7" aria-busy={saving}>
+      <form onSubmit={handleSubmit} className="mb-5 rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7" aria-busy={saveStatus === 'saving'}>
         <h2 className="text-xl font-bold text-ink">Mi perfil</h2>
         <p className="mt-1 text-sm leading-5 text-ink-2">Actualiza tu nombre aquí. El correo de la cuenta se mantiene protegido.</p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 items-start">
           <label className="block text-sm font-semibold text-ink" htmlFor="profile-full-name">Nombre completo
             <span className="relative mt-1.5 block">
-              <input id="profile-full-name" className={`${inputClass} mt-0 pr-10`} value={fullName} onChange={(event) => { setFullName(event.target.value); setFieldError(''); setNotice(''); }} autoComplete="name" maxLength={150} required aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'profile-full-name-error' : notice ? 'profile-name-saved' : undefined} />
-              {notice && <CheckCircle2 className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-green-700" aria-hidden="true" />}
+              <input id="profile-full-name" className={`${inputClass} mt-0 pr-10`} value={fullName} onChange={(event) => { setFullName(event.target.value); setFieldError(''); setError(''); setSaveStatus('idle'); if (saveStatusTimer.current) clearTimeout(saveStatusTimer.current); }} autoComplete="name" maxLength={150} required aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'profile-full-name-error' : undefined} />
+              {saveStatus === 'saved' && <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center"><Check className="h-4 w-4 text-green-600" aria-hidden="true" /></span>}
             </span>
             {fieldError && <span id="profile-full-name-error" className="mt-1 block text-xs font-normal text-red-700">{fieldError}</span>}
           </label>
           <label className="block text-sm font-semibold text-ink" htmlFor="profile-email">Correo de contacto
-            <input id="profile-email" className={`${inputClass} cursor-not-allowed bg-field`} type="email" value={account.email} readOnly aria-readonly="true" />
+            <span className="relative mt-1.5 block">
+              <input id="profile-email" className={`${inputClass} mt-0 pr-10`} type="email" value={account.email} readOnly aria-readonly="true" />
+            </span>
           </label>
         </div>
-        <button type="submit" disabled={saving} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar'}</button>
+        <button type="submit" disabled={saveStatus === 'saving'} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:opacity-60">{saveStatus === 'saving' ? 'Guardando...' : 'Guardar'}</button>
       </form>
     </>
   );
