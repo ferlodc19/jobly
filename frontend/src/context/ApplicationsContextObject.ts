@@ -1,10 +1,15 @@
 import { createContext } from 'react';
-import type { Application, ApplyMethod } from '../types/jobly';
+import type { Application } from '../types/jobly';
+import type { ApplicationInput } from '../services/applicationsApi';
 
 export interface ApplicationsContextValue {
   applications: Application[];
-  applyToJob: (jobId: string, channel: ApplyMethod) => boolean;
+  loading: boolean;
+  error: string;
+  clearError: () => void;
+  applyToJob: (jobId: string, input: ApplicationInput) => Promise<Application>;
   hasAppliedToJob: (jobId: string) => boolean;
+  refreshApplications: () => Promise<void>;
 }
 
 export const ApplicationsContext = createContext<ApplicationsContextValue | undefined>(undefined);

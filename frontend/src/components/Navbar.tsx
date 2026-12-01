@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Bookmark, Bell, CircleUser } from 'lucide-react';
+import { Bookmark, Bell, CircleHelp, CircleUser, LogOut, MessageSquareText, ShieldCheck, UserRound } from 'lucide-react';
 import { Logo } from './Logo';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useAuth } from '../context/useAuth';
@@ -17,6 +17,10 @@ export function Navbar() {
     } catch {
       setLogoutError('No se pudo cerrar la sesión. Intenta de nuevo.');
     }
+  }
+
+  function closeAccountMenu(event: MouseEvent<HTMLAnchorElement>) {
+    event.currentTarget.closest('details')?.removeAttribute('open');
   }
 
   const navItems = [
@@ -111,15 +115,36 @@ export function Navbar() {
                 <CircleUser size={22} strokeWidth={1.8} aria-hidden="true" />
               </summary>
               <div className="absolute right-0 top-12 z-40 w-64 rounded-lg border border-line bg-white p-4 shadow-card">
-                <p className="truncate text-sm font-semibold text-ink">{account.name}</p>
-                <p className="mt-1 truncate text-xs text-ink-2">{account.email}</p>
-                {logoutError && <p className="mt-2 text-xs text-red-700" role="alert">{logoutError}</p>}
+                <div className="px-1 pb-3">
+                  <p className="truncate text-sm font-semibold text-ink">{account.name}</p>
+                  <p className="mt-1 truncate text-xs text-ink-2">{account.email}</p>
+                </div>
+                <div className="border-t border-line pt-2">
+                  <nav aria-label="Opciones de cuenta" className="space-y-1">
+                    <Link to="/perfil" onClick={closeAccountMenu} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-field hover:text-green-700">
+                      <UserRound className="h-4 w-4 text-ink-3" aria-hidden="true" /> Mi perfil
+                    </Link>
+                    <Link to="/mis-resenas" onClick={closeAccountMenu} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-field hover:text-green-700">
+                      <MessageSquareText className="h-4 w-4 text-ink-3" aria-hidden="true" /> Mis reseñas
+                    </Link>
+                  </nav>
+                  <div className="my-2 border-t border-line" />
+                  <nav aria-label="Ayuda y privacidad" className="space-y-1">
+                    <Link to="/ayuda" onClick={closeAccountMenu} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-field hover:text-green-700">
+                      <CircleHelp className="h-4 w-4 text-ink-3" aria-hidden="true" /> Ayuda
+                    </Link>
+                    <Link to="/privacidad" onClick={closeAccountMenu} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-field hover:text-green-700">
+                      <ShieldCheck className="h-4 w-4 text-ink-3" aria-hidden="true" /> Aviso de privacidad
+                    </Link>
+                  </nav>
+                </div>
+                {logoutError && <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">{logoutError}</p>}
                 <button
                   type="button"
                   onClick={() => { void handleLogout(); }}
-                  className="mt-4 min-h-10 w-full rounded-md border border-line px-3 text-sm font-semibold text-ink hover:bg-field"
+                  className="mt-3 inline-flex min-h-10 w-full items-center gap-3 rounded-lg border border-line px-3 text-sm font-semibold text-ink transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                 >
-                  Cerrar sesion
+                  <LogOut className="h-4 w-4" aria-hidden="true" /> Cerrar sesión
                 </button>
               </div>
             </details>

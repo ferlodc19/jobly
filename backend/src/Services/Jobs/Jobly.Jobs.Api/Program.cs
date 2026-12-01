@@ -1,14 +1,21 @@
 using System.Data;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Jobly.Jobs.Api.Services;
 using MySqlConnector;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Default");
 var companiesBaseUrl = builder.Configuration["Services:CompaniesBaseUrl"] ?? "http://localhost:5102";
+var identityBaseUrl = builder.Configuration["Services:IdentityBaseUrl"] ?? "http://localhost:5101";
 builder.Services.AddHttpClient("Companies", client =>
 {
     client.BaseAddress = new Uri($"{companiesBaseUrl.TrimEnd('/')}/", UriKind.Absolute);
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddHttpClient<IdentitySessionClient>(client =>
+{
+    client.BaseAddress = new Uri($"{identityBaseUrl.TrimEnd('/')}/", UriKind.Absolute);
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 
@@ -18,6 +25,388 @@ app.MapGet("/health", () => Results.Ok(new { service = "Jobs", status = "ok" }))
 
 var api = app.MapGroup("/api/jobs");
 api.MapGet("/ping", () => Results.Ok(new { service = "Jobs", message = "pong" }));
+
+api.MapGet("/saved", async (
+    int? page,
+    int? pageSize,
+    HttpContext httpContext,
+    IdentitySessionClient identity,
+    IHttpClientFactory httpClientFactory,
+    CancellationToken cancellationToken) =>
+{
+    var session = await FindCurrentUserAsync(httpContext, identity, cancellationToken);
+    if (session.Unavailable) return IdentityUnavailable();
+    if (session.Account is null) return Unauthenticated();
+    var currentUser = session.Account;
+
+    var pagination = Pagination.Create(page, pageSize);
+    try
+    {
+        var rows = new List<JobRow>();
+        int total;
+        await using (var connection = await OpenConnection(connectionString, cancellationToken))
+        {
+            await using (var countCommand = new MySqlCommand(
+                "SELECT COUNT(*) FROM vacantes_guardadas WHERE usuario_id = @userId", connection))
+            {
+                countCommand.Parameters.AddWithValue("@userId", currentUser.Id);
+                total = Convert.ToInt32(await countCommand.ExecuteScalarAsync(cancellationToken));
+            }
+
+            await using var command = new MySqlCommand("""
+                SELECT v.id, v.empresa_id, v.titulo, v.ubicacion, v.modalidad, v.sueldo_min, v.sueldo_max,
+                       v.fuente_sueldo, v.candidatura_rapida, v.url_postulacion_externa,
+                       v.habilidades, v.buscamos, v.funciones, v.publicada_en, v.estado
+                FROM vacantes_guardadas vg
+                INNER JOIN vacantes v ON v.id = vg.vacante_id
+                WHERE vg.usuario_id = @userId
+                ORDER BY vg.guardada_en DESC, v.id ASC
+                LIMIT @pageSize OFFSET @offset
+                """, connection);
+            command.Parameters.AddWithValue("@userId", currentUser.Id);
+            command.Parameters.Add("@pageSize", MySqlDbType.Int32).Value = pagination.PageSize;
+            command.Parameters.Add("@offset", MySqlDbType.Int32).Value = pagination.Offset;
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken)) rows.Add(ReadJobRow(reader));
+        }
+
+        var items = await AddCompanySummariesAsync(rows, httpClientFactory, cancellationToken);
+        return Results.Ok(new PaginatedResult<JobDto>(items, pagination.Page, pagination.PageSize, total));
+    }
+    catch (MySqlException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (InvalidOperationException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (HttpRequestException)
+    {
+        return CompanyServiceUnavailable();
+    }
+    catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        return CompanyServiceUnavailable();
+    }
+    catch (JsonException)
+    {
+        return CompanyServiceUnavailable();
+    }
+});
+
+api.MapPut("/{id}/saved", async (
+    string id,
+    HttpContext httpContext,
+    IdentitySessionClient identity,
+    CancellationToken cancellationToken) =>
+{
+    var session = await FindCurrentUserAsync(httpContext, identity, cancellationToken);
+    if (session.Unavailable) return IdentityUnavailable();
+    if (session.Account is null) return Unauthenticated();
+    var currentUser = session.Account;
+
+    try
+    {
+        await using var connection = await OpenConnection(connectionString, cancellationToken);
+        await using var command = new MySqlCommand("""
+            INSERT IGNORE INTO vacantes_guardadas (usuario_id, vacante_id)
+            SELECT @userId, v.id FROM vacantes v WHERE v.id = @jobId
+            """, connection);
+        command.Parameters.AddWithValue("@userId", currentUser.Id);
+        command.Parameters.AddWithValue("@jobId", id);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+
+        await using var exists = new MySqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM vacantes WHERE id = @jobId)", connection);
+        exists.Parameters.AddWithValue("@jobId", id);
+        if (Convert.ToInt32(await exists.ExecuteScalarAsync(cancellationToken)) == 0)
+            return NotFound("No se encontro la vacante solicitada.");
+
+        return Results.NoContent();
+    }
+    catch (MySqlException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (InvalidOperationException)
+    {
+        return DatabaseUnavailable();
+    }
+});
+
+api.MapDelete("/{id}/saved", async (
+    string id,
+    HttpContext httpContext,
+    IdentitySessionClient identity,
+    CancellationToken cancellationToken) =>
+{
+    var session = await FindCurrentUserAsync(httpContext, identity, cancellationToken);
+    if (session.Unavailable) return IdentityUnavailable();
+    if (session.Account is null) return Unauthenticated();
+    var currentUser = session.Account;
+
+    try
+    {
+        await using var connection = await OpenConnection(connectionString, cancellationToken);
+        await using var command = new MySqlCommand(
+            "DELETE FROM vacantes_guardadas WHERE usuario_id = @userId AND vacante_id = @jobId", connection);
+        command.Parameters.AddWithValue("@userId", currentUser.Id);
+        command.Parameters.AddWithValue("@jobId", id);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        return Results.NoContent();
+    }
+    catch (MySqlException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (InvalidOperationException)
+    {
+        return DatabaseUnavailable();
+    }
+});
+
+api.MapGet("/applications", async (
+    int? page,
+    int? pageSize,
+    HttpContext httpContext,
+    IdentitySessionClient identity,
+    IHttpClientFactory httpClientFactory,
+    CancellationToken cancellationToken) =>
+{
+    var session = await FindCurrentUserAsync(httpContext, identity, cancellationToken);
+    if (session.Unavailable) return IdentityUnavailable();
+    if (session.Account is null) return Unauthenticated();
+
+    var pagination = Pagination.Create(page, pageSize);
+    try
+    {
+        var applications = new List<ApplicationRow>();
+        int total;
+        await using (var connection = await OpenConnection(connectionString, cancellationToken))
+        {
+            await using (var countCommand = new MySqlCommand(
+                "SELECT COUNT(*) FROM postulaciones WHERE usuario_id = @userId", connection))
+            {
+                countCommand.Parameters.AddWithValue("@userId", session.Account.Id);
+                total = Convert.ToInt32(await countCommand.ExecuteScalarAsync(cancellationToken));
+            }
+
+            await using var command = new MySqlCommand("""
+                SELECT p.id AS application_id, p.estado AS application_status, p.postulada_en,
+                       v.id, v.empresa_id, v.titulo, v.ubicacion, v.modalidad, v.sueldo_min, v.sueldo_max,
+                       v.fuente_sueldo, v.candidatura_rapida, v.url_postulacion_externa,
+                       v.habilidades, v.buscamos, v.funciones, v.publicada_en, v.estado
+                FROM postulaciones p
+                INNER JOIN vacantes v ON v.id = p.vacante_id
+                WHERE p.usuario_id = @userId
+                ORDER BY p.postulada_en DESC, p.id DESC
+                LIMIT @pageSize OFFSET @offset
+                """, connection);
+            command.Parameters.AddWithValue("@userId", session.Account.Id);
+            command.Parameters.Add("@pageSize", MySqlDbType.Int32).Value = pagination.PageSize;
+            command.Parameters.Add("@offset", MySqlDbType.Int32).Value = pagination.Offset;
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var appliedAt = DateTime.SpecifyKind(reader.GetDateTime("postulada_en"), DateTimeKind.Utc);
+                applications.Add(new ApplicationRow(
+                    reader.GetString("application_id"),
+                    ToApplicationStatus(reader.GetString("application_status")),
+                    appliedAt.ToString("O"),
+                    ReadJobRow(reader)));
+            }
+        }
+
+        var jobs = await AddCompanySummariesAsync(
+            applications.Select(application => application.Job).ToArray(),
+            httpClientFactory,
+            cancellationToken);
+        var items = applications.Select((application, index) => new JobApplicationDto(
+            application.Id,
+            application.Job.Id,
+            application.Status,
+            application.CreatedAt,
+            jobs[index])).ToArray();
+        return Results.Ok(new PaginatedResult<JobApplicationDto>(items, pagination.Page, pagination.PageSize, total));
+    }
+    catch (MySqlException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (InvalidOperationException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (HttpRequestException)
+    {
+        return CompanyServiceUnavailable();
+    }
+    catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        return CompanyServiceUnavailable();
+    }
+    catch (JsonException)
+    {
+        return CompanyServiceUnavailable();
+    }
+});
+
+api.MapPost("/{id}/apply", async (
+    string id,
+    ApplicationRequest request,
+    HttpContext httpContext,
+    IdentitySessionClient identity,
+    IHttpClientFactory httpClientFactory,
+    CancellationToken cancellationToken) =>
+{
+    var session = await FindCurrentUserAsync(httpContext, identity, cancellationToken);
+    if (session.Unavailable) return IdentityUnavailable();
+    if (session.Account is null) return Unauthenticated();
+
+    var errors = ValidateApplicationRequest(request);
+    if (errors.Count > 0) return ValidationFailure(errors);
+
+    JobRow? job;
+    try
+    {
+        await using var connection = await OpenConnection(connectionString, cancellationToken);
+        await using var command = new MySqlCommand("""
+            SELECT id, empresa_id, titulo, ubicacion, modalidad, sueldo_min, sueldo_max,
+                   fuente_sueldo, candidatura_rapida, url_postulacion_externa,
+                   habilidades, buscamos, funciones, publicada_en, estado
+            FROM vacantes WHERE id = @jobId LIMIT 1
+            """, connection);
+        command.Parameters.AddWithValue("@jobId", id);
+        await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
+        job = await reader.ReadAsync(cancellationToken) ? ReadJobRow(reader) : null;
+    }
+    catch (MySqlException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (InvalidOperationException)
+    {
+        return DatabaseUnavailable();
+    }
+
+    if (job is null) return NotFound("No se encontro la vacante solicitada.");
+    if (job.Status != "open") return ApplicationConflict("job_closed", "Esta vacante ya no acepta postulaciones.");
+    if (!string.IsNullOrWhiteSpace(job.ExternalUrl))
+        return ApplicationConflict("external_application", "Esta vacante recibe postulaciones en el sitio de la empresa.");
+
+    if (!httpContext.Request.Cookies.TryGetValue("jobly.session", out var sessionToken))
+        return Unauthenticated();
+    IdentityCv? savedCv;
+    try
+    {
+        savedCv = await identity.GetCvAsync(sessionToken, cancellationToken);
+    }
+    catch (HttpRequestException)
+    {
+        return IdentityUnavailable();
+    }
+    catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        return IdentityUnavailable();
+    }
+    catch (JsonException)
+    {
+        return IdentityUnavailable();
+    }
+    if (savedCv is null)
+        return ApplicationConflict("cv_required", "Crea y guarda tu CV en tu perfil antes de postularte.");
+
+    JobDto jobDto;
+    try
+    {
+        jobDto = (await AddCompanySummariesAsync([job], httpClientFactory, cancellationToken))[0];
+    }
+    catch (HttpRequestException)
+    {
+        return CompanyServiceUnavailable();
+    }
+    catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        return CompanyServiceUnavailable();
+    }
+    catch (JsonException)
+    {
+        return CompanyServiceUnavailable();
+    }
+
+    var applicationId = Guid.NewGuid().ToString();
+    var phone = Clean(request.Phone);
+    var coverLetter = Clean(request.CoverLetter);
+    var cvSnapshot = JsonSerializer.Serialize(savedCv with { Phone = phone }, JsonSerializerOptions.Web);
+    try
+    {
+        await using var connection = await OpenConnection(connectionString, cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        string? currentStatus = null;
+        string? externalUrl = null;
+        await using (var lockJob = new MySqlCommand(
+            "SELECT estado, url_postulacion_externa FROM vacantes WHERE id = @jobId FOR UPDATE",
+            connection,
+            transaction))
+        {
+            lockJob.Parameters.AddWithValue("@jobId", id);
+            await using var reader = await lockJob.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                currentStatus = reader.GetString("estado");
+                externalUrl = NullableString(reader, "url_postulacion_externa");
+            }
+        }
+
+        if (currentStatus is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return NotFound("No se encontro la vacante solicitada.");
+        }
+        if (currentStatus != "abierta")
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return ApplicationConflict("job_closed", "Esta vacante ya no acepta postulaciones.");
+        }
+        if (!string.IsNullOrWhiteSpace(externalUrl))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return ApplicationConflict("external_application", "Esta vacante recibe postulaciones en el sitio de la empresa.");
+        }
+
+        await using var insert = new MySqlCommand("""
+            INSERT INTO postulaciones
+                (id, usuario_id, vacante_id, correo_contacto, telefono_contacto, carta_presentacion, cv_snapshot)
+            VALUES (@id, @userId, @jobId, @email, @phone, @coverLetter, @cvSnapshot)
+            """, connection, transaction);
+        insert.Parameters.AddWithValue("@id", applicationId);
+        insert.Parameters.AddWithValue("@userId", session.Account.Id);
+        insert.Parameters.AddWithValue("@jobId", id);
+        insert.Parameters.AddWithValue("@email", session.Account.Email);
+        insert.Parameters.AddWithValue("@phone", (object?)phone ?? DBNull.Value);
+        insert.Parameters.AddWithValue("@coverLetter", (object?)coverLetter ?? DBNull.Value);
+        insert.Parameters.AddWithValue("@cvSnapshot", cvSnapshot);
+        await insert.ExecuteNonQueryAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        var createdAt = DateTime.UtcNow.ToString("O");
+        var result = new JobApplicationDto(applicationId, id, "sent", createdAt, jobDto);
+        return Results.Created("/api/jobs/applications", result);
+    }
+    catch (MySqlException exception) when (exception.Number == 1062)
+    {
+        return ApplicationConflict("application_already_exists", "Ya te postulaste a esta vacante.");
+    }
+    catch (MySqlException)
+    {
+        return DatabaseUnavailable();
+    }
+    catch (InvalidOperationException)
+    {
+        return DatabaseUnavailable();
+    }
+});
 
 api.MapGet("/", async (
     string? q,
@@ -172,6 +561,77 @@ api.MapGet("/{id}", async (
 
 app.Run();
 
+static async Task<SessionLookup> FindCurrentUserAsync(
+    HttpContext httpContext,
+    IdentitySessionClient identity,
+    CancellationToken cancellationToken)
+{
+    if (!httpContext.Request.Cookies.TryGetValue("jobly.session", out var sessionToken))
+        return new SessionLookup(null, false);
+
+    try
+    {
+        return new SessionLookup(await identity.GetAccountAsync(sessionToken, cancellationToken), false);
+    }
+    catch (HttpRequestException)
+    {
+        return new SessionLookup(null, true);
+    }
+    catch (JsonException)
+    {
+        return new SessionLookup(null, true);
+    }
+    catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        return new SessionLookup(null, true);
+    }
+}
+
+static IResult Unauthenticated() => Results.Json(
+    new ApiError("unauthenticated", "Inicia sesion para guardar vacantes."),
+    statusCode: StatusCodes.Status401Unauthorized);
+
+static IResult IdentityUnavailable() => Results.Json(
+    new ApiError("identity_unavailable", "No se pudo validar la sesiÃ³n en este momento."),
+    statusCode: StatusCodes.Status503ServiceUnavailable);
+
+static IResult ValidationFailure(Dictionary<string, string> errors) => Results.Json(
+    new ApiError("validation_error", "Revisa los datos de la postulacion.", errors),
+    statusCode: StatusCodes.Status400BadRequest);
+
+static Dictionary<string, string> ValidateApplicationRequest(ApplicationRequest request)
+{
+    var errors = new Dictionary<string, string>();
+    var phone = request.Phone?.Trim();
+    var digitCount = phone?.Count(char.IsAsciiDigit) ?? 0;
+    var phoneCharactersAreValid = phone is null || phone.All(character =>
+        char.IsAsciiDigit(character) || "+() -.".Contains(character));
+    if (!string.IsNullOrWhiteSpace(phone) && (phone.Length > 25 || digitCount is < 10 or > 15 || !phoneCharactersAreValid))
+        errors["phone"] = "Escribe un teléfono válido con entre 10 y 15 dígitos.";
+
+    if (request.CoverLetter?.Length > 3000)
+        errors["coverLetter"] = "La carta de presentacion no puede superar 3000 caracteres.";
+
+    return errors;
+}
+
+static string ToApplicationStatus(string databaseStatus) => databaseStatus switch
+{
+    "enviada" => "sent",
+    "en_revision" => "in_review",
+    "preseleccionada" => "shortlisted",
+    "entrevista" => "interview",
+    "oferta" => "offer",
+    "contratada" => "hired",
+    "rechazada" => "rejected",
+    "cancelada" => "cancelled",
+    _ => "sent",
+};
+
+static IResult ApplicationConflict(string code, string message) => Results.Json(
+    new ApiError(code, message),
+    statusCode: StatusCodes.Status409Conflict);
+
 static async Task<MySqlConnection> OpenConnection(string? connectionString, CancellationToken cancellationToken)
 {
     if (string.IsNullOrWhiteSpace(connectionString))
@@ -304,6 +764,10 @@ internal sealed record Pagination(int Page, int PageSize, int Offset)
 
 internal sealed record PaginatedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
 internal sealed record ApiError(string Code, string Message, IReadOnlyDictionary<string, string>? FieldErrors = null);
+internal sealed record SessionLookup(IdentityAccount? Account, bool Unavailable);
+internal sealed record ApplicationRequest(string? Phone, string? CoverLetter);
+internal sealed record ApplicationRow(string Id, string Status, string CreatedAt, JobRow Job);
+internal sealed record JobApplicationDto(string Id, string JobId, string Status, string CreatedAt, JobDto Job);
 internal sealed record JobRow(
     string Id,
     string CompanyId,

@@ -2,18 +2,18 @@
 
 Jobly es un prototipo de plataforma de empleo. Reúne una interfaz para explorar vacantes y empresas, y una arquitectura backend preparada para crecer hacia reseñas, sueldos, entrevistas y candidaturas.
 
-> **Estado:** el frontend ya consulta Jobs y Companies a traves del gateway; el resto de servicios y los flujos de sesion y escritura siguen en preparacion.
+> **Estado:** el frontend consulta Jobs y Companies a través del gateway; Identity ya ofrece registro, inicio y cierre de sesión, consulta de sesión y recuperación de contraseña en local.
 
 ## Funcionalidades actuales
 
-- Inicio con vacantes y empresas desde la API; busqueda y detalle de empleos tambien consultan la API. Guardados y postulaciones siguen en el navegador.
-- Pestañas para vacantes guardadas y postulaciones de demostración; ambas se conservan en el navegador y no se envían a empresas.
-- Listado y perfiles de empresas desde la API; resenas y entrevistas aun usan datos de muestra.
+- Inicio, busqueda y detalle de empleos consultan la API. Vacantes guardadas y postulaciones a vacantes internas se asocian a la cuenta y se persisten en MySQL.
+- Pestañas de guardados y postulaciones conectadas con Jobs; `/perfil` permite crear y reutilizar un CV estructurado. La carga privada de PDF y el portal de empresas quedan para fases posteriores.
+- Listado y perfiles de empresas desde la API; Reviews guarda reseñas autenticadas en estado pendiente y publica únicamente las aprobadas. Entrevistas aún usan datos de muestra.
 - Consulta de sueldos y alertas como demostraciones locales.
-- Pantallas de inicio de sesión, registro y recuperación sin autenticación conectada.
+- Registro e inicio de sesión con cookie HttpOnly; recuperación de contraseña con enlaces enviados a Mailpit en local.
 - Páginas de privacidad, términos, ayuda y una página 404.
 
-El frontend consume el gateway para vacantes y empresas. No ingreses contraseñas ni datos personales reales en las pantallas de demostración: el acceso y las operaciones de escritura aún no están conectados.
+El frontend consume Identity para el acceso y el CV, y Companies y Jobs para empresas, vacantes, guardados y postulaciones internas. En una postulación, el correo de la cuenta es el contacto principal, el teléfono y la carta son opcionales, y Jobs conserva un snapshot del CV. El registro todavía no entrega los datos a las empresas. Otras funciones indicadas como demostraciones siguen usando datos locales o de muestra.
 
 ## Tecnologías
 
@@ -110,9 +110,9 @@ Ejecuta Companies, Jobs y el gateway en terminales separadas. Companies y Jobs r
 ## Estado del backend
 
 - El gateway enruta `/api/identity`, `/api/companies`, `/api/jobs`, `/api/reviews` y `/api/salaries` a sus servicios.
-- Companies y Jobs consultan MySQL 8.0 en modo de solo lectura. Jobs obtiene los resumenes de empresas mediante el API de Companies.
-- Identity ofrece registro, login, sesion con cookie HttpOnly, consulta y cierre de sesion, y recuperacion/cambio de contrasena con correo local en Mailpit. Reviews y Salaries siguen limitados a salud y ping; JWT, RabbitMQ y operaciones de escritura para otras funciones siguen pendientes.
-- Inicio, empleos y empresas consumen sus servicios HTTP para vacantes y empresas; acceso usa Identity. Guardados, postulaciones, resenas, sueldos y otras secciones aun incluyen datos locales o de muestra.
+- Companies consulta MySQL 8.0 para lectura. Jobs consulta vacantes y persiste guardados; obtiene los resumenes de empresas mediante el API de Companies y valida cada sesion consultando Identity por HTTP.
+- Identity ofrece registro, login, sesion con cookie HttpOnly, consulta/cierre de sesion, recuperacion de contrasena y CRUD del CV estructurado. Jobs valida la sesion mediante Identity, persiste guardados y postulaciones internas con snapshot del CV. Reviews ofrece consulta paginada de reseñas aprobadas, creación autenticada pendiente de moderación y listado privado de reseñas propias. Salaries sigue limitado a salud y ping; votos de utilidad, entrevistas, JWT y eventos RabbitMQ siguen pendientes.
+- Inicio, empleos y empresas consumen sus servicios HTTP; guardados y postulaciones internas se asocian a la cuenta en MySQL. Sueldos, entrevistas, alertas y otras secciones aún incluyen datos locales o de muestra.
 
 ## Documentación
 

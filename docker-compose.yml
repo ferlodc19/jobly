@@ -88,6 +88,7 @@ services:
     environment:
       ConnectionStrings__Default: Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD};
       Services__CompaniesBaseUrl: http://companies:8080
+      Services__IdentityBaseUrl: http://identity:8080
       RabbitMQ__Host: rabbitmq
       RabbitMQ__User: ${RABBITMQ_USER}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
@@ -99,6 +100,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      identity:
+        condition: service_started
       companies:
         condition: service_started
 
@@ -106,6 +109,8 @@ services:
     build: ./backend/src/Services/Reviews/Jobly.Reviews.Api
     environment:
       ConnectionStrings__Default: Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD};
+      Services__IdentityBaseUrl: http://identity:8080
+      Services__CompaniesBaseUrl: http://companies:8080
       RabbitMQ__Host: rabbitmq
       RabbitMQ__User: ${RABBITMQ_USER}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
@@ -117,6 +122,10 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      identity:
+        condition: service_started
+      companies:
+        condition: service_started
 
   salaries:
     build: ./backend/src/Services/Salaries/Jobly.Salaries.Api

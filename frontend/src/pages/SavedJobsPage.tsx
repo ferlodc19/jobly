@@ -2,9 +2,9 @@ import type { KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Bookmark, BriefcaseBusiness, ClipboardList, MapPin, Trash2 } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
-import { MOCK_JOBS } from '../data/mockJobs';
 import { useApplications } from '../context/useApplications';
 import { useSavedJobs } from '../context/useSavedJobs';
+import { useAuth } from '../context/useAuth';
 import type { ApplicationStatus } from '../types/jobly';
 import { formatSalaryRangeMXN } from '../services/mockData';
 
@@ -19,22 +19,28 @@ function formatApplicationDate(date: string) {
 }
 
 const APPLICATION_STATUS: Record<ApplicationStatus, string> = {
-  sent: 'Registrada en esta demo',
-  viewed: 'Vista (dato de muestra)',
-  in_process: 'En proceso (dato de muestra)',
-  closed: 'Cerrada (dato de muestra)',
+  sent: 'Enviada',
+  in_review: 'En revision',
+  shortlisted: 'Preseleccionada',
+  interview: 'Entrevista',
+  offer: 'Oferta',
+  hired: 'Contratada',
+  rejected: 'No seleccionada',
+  cancelled: 'Cancelada',
 };
 
 export function SavedJobsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'postulaciones' ? 'applications' : 'saved';
-  const { savedIds, toggleSaveJob } = useSavedJobs();
-  const { applications } = useApplications();
-  const savedJobs = MOCK_JOBS.filter((job) => savedIds.includes(job.id));
-  const submittedJobs = applications
-    .map((application) => ({ application, job: MOCK_JOBS.find((job) => job.id === application.jobId) }))
-    .filter((entry): entry is typeof entry & { job: (typeof MOCK_JOBS)[number] } => Boolean(entry.job))
-    .sort((first, second) => Date.parse(second.application.createdAt) - Date.parse(first.application.createdAt));
+  const { savedJobs, loading: savedLoading, error: savedError, clearError: clearSavedError, toggleSaveJob } = useSavedJobs();
+  const { account } = useAuth();
+  const {
+    applications,
+    loading: applicationsLoading,
+    error: applicationsError,
+    clearError: clearApplicationsError,
+    refreshApplications,
+  } = useApplications();
 
   function selectTab(tab: 'guardados' | 'postulaciones') {
     setSearchParams(tab === 'guardados' ? {} : { tab });
@@ -99,7 +105,26 @@ export function SavedJobsPage() {
 
         {activeTab === 'saved' ? (
           <section id="saved-panel" role="tabpanel" aria-labelledby="saved-tab">
-            {savedJobs.length === 0 ? (
+            {savedError && (
+              <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">
+                {savedError}{' '}
+                {savedError.includes('Inicia sesi') || savedError.includes('sesi') ? (
+                  <Link to="/acceso" className="font-semibold underline">Iniciar sesión</Link>
+                ) : (
+                  <button type="button" onClick={clearSavedError} className="font-semibold underline">Cerrar</button>
+                )}
+              </p>
+            )}
+            {savedLoading ? (
+              <div className="rounded-xl border border-line bg-white p-8 text-center text-sm text-ink-2" role="status">Cargando tus empleos guardados…</div>
+            ) : !account ? (
+              <div className="rounded-xl border border-line bg-white p-8 text-center shadow-xs sm:p-10">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-mint-50 text-green-700"><Bookmark className="h-6 w-6" aria-hidden="true" /></div>
+                <h2 className="mt-4 text-[20px] font-bold text-ink">Inicia sesión para ver tus guardados</h2>
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">Tus vacantes guardadas se conservarán en tu cuenta para que puedas consultarlas desde cualquier dispositivo.</p>
+                <Link to="/acceso" className="mt-6 inline-flex h-[44px] items-center gap-2 rounded-lg bg-black px-6 text-[14px] font-semibold text-white transition-colors hover:bg-ink"><span>Iniciar sesión</span><ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              </div>
+            ) : savedJobs.length === 0 ? (
               <div className="rounded-xl border border-line bg-white p-8 text-center shadow-xs sm:p-10">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-mint-50 text-green-700">
                   <Bookmark className="h-6 w-6" aria-hidden="true" />
@@ -122,7 +147,7 @@ export function SavedJobsPage() {
                             <p className="text-[15px] font-medium text-ink-2">{job.companyName}{job.companyRating ? ` · ${job.companyRating.toFixed(1)} ★` : ''}</p>
                             <h2 className="mt-1 text-[18px] font-bold leading-6 text-ink">{job.title}</h2>
                           </div>
-                          <button type="button" onClick={() => toggleSaveJob(job.id)} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-line-strong px-4 text-[14px] font-semibold text-ink-2 transition-colors hover:bg-field hover:text-red-700" aria-label={`Quitar ${job.title} de guardados`}>
+                          <button type="button" onClick={() => void toggleSaveJob(job.id)} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-line-strong px-4 text-[14px] font-semibold text-ink-2 transition-colors hover:bg-field hover:text-red-700" aria-label={`Quitar ${job.title} de guardados`}>
                             <Trash2 className="h-4 w-4" aria-hidden="true" /><span>Quitar</span>
                           </button>
                         </div>
@@ -143,42 +168,57 @@ export function SavedJobsPage() {
           </section>
         ) : (
           <section id="applications-panel" role="tabpanel" aria-labelledby="applications-tab">
-            <p className="mb-4 rounded-lg border border-line bg-white px-4 py-3 text-xs leading-5 text-ink-2">
-              Las postulaciones de esta versión son demostrativas: quedan guardadas solo en este navegador y no se envían a las empresas.
-            </p>
-            {submittedJobs.length === 0 ? (
+            {applicationsError && (
+              <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">
+                {applicationsError}{' '}
+                <button type="button" onClick={() => { clearApplicationsError(); void refreshApplications(); }} className="font-semibold underline">Reintentar</button>
+              </p>
+            )}
+            {applicationsLoading ? (
+              <div className="rounded-xl border border-line bg-white p-8 text-center text-sm text-ink-2" role="status">Cargando tus postulaciones&#8230;</div>
+            ) : !account ? (
               <div className="rounded-xl border border-line bg-white p-8 text-center shadow-xs sm:p-10">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-mint-50 text-green-700"><ClipboardList className="h-6 w-6" aria-hidden="true" /></div>
-                <h2 className="mt-4 text-[20px] font-bold text-ink">Todavía no tienes postulaciones</h2>
-                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">Cuando selecciones postularte a una vacante de muestra, aparecerá aquí.</p>
+                <h2 className="mt-4 text-[20px] font-bold text-ink">Inicia sesi&#243;n para consultar tus postulaciones</h2>
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">Las postulaciones que env&#237;es a vacantes de Jobly quedar&#225;n asociadas a tu cuenta.</p>
+                <Link to="/acceso" className="mt-6 inline-flex h-[44px] items-center gap-2 rounded-lg bg-black px-6 text-[14px] font-semibold text-white transition-colors hover:bg-ink"><span>Iniciar sesi&#243;n</span><ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              </div>
+            ) : applications.length === 0 ? (
+              <div className="rounded-xl border border-line bg-white p-8 text-center shadow-xs sm:p-10">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-mint-50 text-green-700"><ClipboardList className="h-6 w-6" aria-hidden="true" /></div>
+                <h2 className="mt-4 text-[20px] font-bold text-ink">Todav&#237;a no tienes postulaciones</h2>
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">Cuando env&#237;es una postulaci&#243;n a una vacante de Jobly, aparecer&#225; aqu&#237;.</p>
                 <Link to="/empleos" className="mt-6 inline-flex h-[44px] items-center gap-2 rounded-lg bg-black px-6 text-[14px] font-semibold text-white transition-colors hover:bg-ink">Explorar empleos <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
               </div>
             ) : (
               <div className="space-y-4">
-                {submittedJobs.map(({ application, job }) => (
-                  <article key={application.id} className="rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                      <CompanyAvatar companyId={job.companyId} name={job.companyName} size="md" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="text-[15px] font-medium text-ink-2">{job.companyName}</p>
-                            <h2 className="mt-1 text-[18px] font-bold leading-6 text-ink">{job.title}</h2>
+                {applications.map((application) => {
+                  const job = application.job;
+                  return (
+                    <article key={application.id} className="rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                        <CompanyAvatar companyId={job.companyId} name={job.companyName} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="text-[15px] font-medium text-ink-2">{job.companyName}</p>
+                              <h2 className="mt-1 text-[18px] font-bold leading-6 text-ink">{job.title}</h2>
+                            </div>
+                            <span className="rounded-full bg-mint-50 px-3 py-1.5 text-xs font-semibold text-green-700">{APPLICATION_STATUS[application.status]}</span>
                           </div>
-                          <span className="rounded-full bg-mint-50 px-3 py-1.5 text-xs font-semibold text-green-700">{APPLICATION_STATUS[application.status]}</span>
-                        </div>
-                        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-ink-2">
-                          <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" aria-hidden="true" />{job.location} · {formatModality(job.modality)}</span>
-                          <span>Registrada el {formatApplicationDate(application.createdAt)}</span>
-                        </div>
-                        <p className="mt-4 text-xs text-ink-3">Postulación de demostración · {application.channel === 'quick' ? 'Flujo rápido' : 'Enlace externo'}</p>
-                        <div className="mt-5 border-t border-line pt-4">
-                          <Link to={`/empleos?id=${job.id}`} className="inline-flex min-h-7 items-center gap-2 text-[15px] font-semibold text-green-700 hover:underline">Ver vacante <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-ink-2">
+                            <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" aria-hidden="true" />{job.location} &middot; {formatModality(job.modality)}</span>
+                            <span>Enviada el {formatApplicationDate(application.createdAt)}</span>
+                          </div>
+                          <p className="mt-4 text-xs text-ink-3">Postulaci&#243;n enviada a trav&#233;s de Jobly.</p>
+                          <div className="mt-5 border-t border-line pt-4">
+                            <Link to={`/empleos?id=${job.id}`} className="inline-flex min-h-7 items-center gap-2 text-[15px] font-semibold text-green-700 hover:underline">Ver vacante <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )}
           </section>

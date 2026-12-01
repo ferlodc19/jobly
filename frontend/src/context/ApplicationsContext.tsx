@@ -1,63 +1,87 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import type { Application, ApplyMethod, ApplicationStatus } from '../types/jobly';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Application } from '../types/jobly';
+import { ApiError } from '../services/apiClient';
+import { getApplications, submitApplication, type ApplicationInput } from '../services/applicationsApi';
 import { ApplicationsContext } from './ApplicationsContextObject';
-
-const STORAGE_KEY = 'jobly_demo_applications';
-const VALID_STATUSES: ApplicationStatus[] = ['sent', 'viewed', 'in_process', 'closed'];
-
-function readApplications(): Application[] {
-  try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]');
-    if (!Array.isArray(value)) return [];
-    return value.filter((item): item is Application =>
-      typeof item?.id === 'string' &&
-      typeof item?.userId === 'string' &&
-      typeof item?.jobId === 'string' &&
-      typeof item?.createdAt === 'string' &&
-      !Number.isNaN(Date.parse(item?.createdAt)) &&
-      VALID_STATUSES.includes(item?.status) &&
-      (item?.channel === 'quick' || item?.channel === 'external')
-    );
-  } catch {
-    return [];
-  }
-}
+import { useAuth } from './useAuth';
 
 export function ApplicationsProvider({ children }: { children: ReactNode }) {
-  const [applications, setApplications] = useState<Application[]>(readApplications);
+  const { account, loading: authLoading } = useAuth();
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [applicationsUserId, setApplicationsUserId] = useState<string | null>(null);
+  const [settledUserId, setSettledUserId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const requestVersion = useRef(0);
+  const currentApplications = useMemo(
+    () => account && applicationsUserId === account.id ? applications : [],
+    [account, applications, applicationsUserId]
+  );
+
+  const refreshApplications = useCallback(async () => {
+    if (!account) return;
+    const version = ++requestVersion.current;
+    try {
+      const firstPage = await getApplications({ page: 1, pageSize: 100 });
+      const items = [...firstPage.items];
+      for (let page = 2; items.length < firstPage.total; page += 1) {
+        const nextPage = await getApplications({ page, pageSize: 100 });
+        items.push(...nextPage.items);
+      }
+      if (requestVersion.current === version) {
+        setApplications(items);
+        setApplicationsUserId(account.id);
+        setSettledUserId(account.id);
+        setError('');
+      }
+    } catch (requestError) {
+      if (requestVersion.current === version) {
+        setSettledUserId(account.id);
+        setError(requestError instanceof Error ? requestError.message : 'No se pudieron cargar tus postulaciones.');
+      }
+    }
+  }, [account]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(applications));
-    } catch {
-      // La demo sigue funcionando en memoria si el navegador no permite guardar.
-    }
-  }, [applications]);
-
-  function applyToJob(jobId: string, channel: ApplyMethod) {
-    if (applications.some((application) => application.jobId === jobId)) return false;
-
-    const application: Application = {
-      id: `demo-${jobId}-${Date.now()}`,
-      userId: 'demo-user',
-      jobId,
-      status: 'sent',
-      createdAt: new Date().toISOString(),
-      answers: [],
-      channel,
+    if (authLoading) return;
+    let active = true;
+    void Promise.resolve().then(() => active ? refreshApplications() : undefined);
+    return () => {
+      active = false;
+      requestVersion.current += 1;
     };
-    setApplications((current) =>
-      current.some((item) => item.jobId === jobId) ? current : [application, ...current]
-    );
-    return true;
-  }
+  }, [authLoading, refreshApplications]);
 
-  function hasAppliedToJob(jobId: string) {
-    return applications.some((application) => application.jobId === jobId);
-  }
+  const applyToJob = useCallback(async (jobId: string, input: ApplicationInput) => {
+    if (!account) throw new ApiError('Inicia sesión para postularte.', 401, 'unauthenticated');
+
+    const createdApplication = await submitApplication(jobId, input);
+    setApplications((current) => [
+      createdApplication,
+      ...current.filter((application) => application.jobId !== jobId),
+    ]);
+    setApplicationsUserId(account.id);
+    setSettledUserId(account.id);
+    setError('');
+    void refreshApplications();
+    return createdApplication;
+  }, [account, refreshApplications]);
+
+  const hasAppliedToJob = useCallback(
+    (jobId: string) => currentApplications.some((application) => application.jobId === jobId),
+    [currentApplications]
+  );
+  const clearError = useCallback(() => setError(''), []);
 
   return (
-    <ApplicationsContext.Provider value={{ applications, applyToJob, hasAppliedToJob }}>
+    <ApplicationsContext.Provider value={{
+      applications: currentApplications,
+      loading: authLoading || Boolean(account && settledUserId !== account.id),
+      error,
+      clearError,
+      applyToJob,
+      hasAppliedToJob,
+      refreshApplications,
+    }}>
       {children}
     </ApplicationsContext.Provider>
   );
