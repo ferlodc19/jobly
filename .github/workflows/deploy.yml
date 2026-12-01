@@ -1,0 +1,56 @@
+name: Build & Deploy Jobly to Azure
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validar compilación (.NET + React)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compilar solución Backend
+        run: dotnet build backend/Jobly.slnx
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Instalar dependencias y compilar Frontend
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+
+  deploy:
+    name: Desplegar en Azure VM
+    needs: validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Actualizar contenedores vía SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 20m
+          script: |
+            set -e
+            cd ~/proyecto-web
+            git pull
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+            docker image prune -f
