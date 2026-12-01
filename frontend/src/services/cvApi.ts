@@ -31,7 +31,7 @@ export interface CvProfile {
   updatedAt: string;
 }
 
-export type CvProfileInput = Pick<CvProfile, 'title' | 'summary' | 'location' | 'phone' | 'skills' | 'experience' | 'education'>;
+export type CvProfileInput = Pick<CvProfile, 'fullName' | 'title' | 'summary' | 'location' | 'phone' | 'skills' | 'experience' | 'education'>;
 
 export const cvApi = {
   get: async () => {

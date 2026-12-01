@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AuthContext } from './AuthContext';
-import { authApi, type Account, type AccountProfileInput, type LoginInput, type RegisterAccountInput, type ResetPasswordInput } from '../services/authApi';
+import { authApi, type Account, type LoginInput, type RegisterAccountInput, type ResetPasswordInput } from '../services/authApi';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
@@ -31,10 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return signedInAccount;
   }, []);
 
-  const updateAccount = useCallback(async (input: AccountProfileInput) => {
-    const updatedAccount = await authApi.updateProfile(input);
-    setAccount(updatedAccount);
-    return updatedAccount;
+  const refreshAccount = useCallback(async () => {
+    const currentAccount = await authApi.me();
+    setAccount(currentAccount);
+    return currentAccount;
   }, []);
 
   const resetPassword = useCallback(async (input: ResetPasswordInput) => {
@@ -49,6 +49,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccount(null);
   }, []);
 
-  const value = useMemo(() => ({ account, loading, register, login, updateAccount, resetPassword, logout }), [account, loading, register, login, updateAccount, resetPassword, logout]);
+  const value = useMemo(() => ({ account, loading, register, login, refreshAccount, resetPassword, logout }), [account, loading, register, login, refreshAccount, resetPassword, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

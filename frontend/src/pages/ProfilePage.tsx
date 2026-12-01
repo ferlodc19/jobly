@@ -6,6 +6,7 @@ import { ApiError } from '../services/apiClient';
 import { cvApi, type CvEducation, type CvExperience, type CvProfileInput } from '../services/cvApi';
 
 const EMPTY_CV: CvProfileInput = {
+  fullName: '',
   title: '',
   summary: '',
   location: null,
@@ -19,10 +20,8 @@ const inputClass = 'mt-1.5 h-11 w-full rounded-lg border border-line-strong bg-w
 const textareaClass = 'mt-1.5 w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-3 text-sm leading-5 text-ink outline-none placeholder:text-ink-3 focus:border-green-700 focus:ring-2 focus:ring-green-700/15';
 
 export function ProfilePage() {
-  const { account, loading: authLoading, updateAccount } = useAuth();
+  const { account, loading: authLoading, refreshAccount } = useAuth();
   const [profile, setProfile] = useState<CvProfileInput>(EMPTY_CV);
-  const [accountName, setAccountName] = useState('');
-  const [accountEmail, setAccountEmail] = useState('');
   const [skillsText, setSkillsText] = useState('');
   const [profileOwnerId, setProfileOwnerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -30,16 +29,6 @@ export function ProfilePage() {
   const [error, setError] = useState('');
   const [saveSuccessOpen, setSaveSuccessOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [accountFieldErrors, setAccountFieldErrors] = useState<Record<string, string>>({});
-  const [accountSaving, setAccountSaving] = useState(false);
-  const [accountError, setAccountError] = useState('');
-  const [accountNotice, setAccountNotice] = useState('');
-
-  useEffect(() => {
-    if (!account) return;
-    setAccountName(account.name);
-    setAccountEmail(account.email);
-  }, [account]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -55,6 +44,7 @@ export function ProfilePage() {
         if (!active) return;
         const nextProfile = savedProfile ?? EMPTY_CV;
         setProfile({
+          fullName: savedProfile?.fullName || account.name,
           title: nextProfile.title,
           summary: nextProfile.summary,
           location: nextProfile.location,
@@ -94,39 +84,6 @@ export function ProfilePage() {
     }));
   }
 
-  async function handleAccountSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!account) return;
-
-    const name = accountName.trim();
-    const email = accountEmail.trim().toLowerCase();
-    const errors: Record<string, string> = {};
-    if (!name || name.length > 150) errors.name = 'Escribe un nombre de hasta 150 caracteres.';
-    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      errors.email = 'Escribe un correo electrónico válido.';
-    }
-    if (Object.keys(errors).length > 0) {
-      setAccountFieldErrors(errors);
-      return;
-    }
-
-    setAccountSaving(true);
-    setAccountError('');
-    setAccountNotice('');
-    setAccountFieldErrors({});
-    try {
-      const updated = await updateAccount({ name, email });
-      setAccountName(updated.name);
-      setAccountEmail(updated.email);
-      setAccountNotice('Tu información de cuenta se actualizó correctamente.');
-    } catch (saveError) {
-      if (saveError instanceof ApiError && saveError.fieldErrors) setAccountFieldErrors(saveError.fieldErrors);
-      setAccountError(saveError instanceof Error ? saveError.message : 'No se pudo actualizar tu cuenta. Intenta de nuevo.');
-    } finally {
-      setAccountSaving(false);
-    }
-  }
-
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!account) return;
@@ -137,6 +94,7 @@ export function ProfilePage() {
     setFieldErrors({});
     const input: CvProfileInput = {
       ...profile,
+      fullName: profile.fullName.trim(),
       location: profile.location?.trim() || null,
       phone: profile.phone?.trim() || null,
       skills: skillsText.split(/[\n,]/).map((skill) => skill.trim()).filter(Boolean),
@@ -144,6 +102,8 @@ export function ProfilePage() {
       education: profile.education.map((item) => ({ ...item, end: item.end?.trim() || null, description: item.description?.trim() || null })),
     };
     const clientErrors: Record<string, string> = {};
+    if (!input.fullName) clientErrors.fullName = 'Escribe tu nombre completo.';
+    if (input.fullName.length > 150) clientErrors.fullName = 'Usa hasta 150 caracteres.';
     if (!input.title.trim()) clientErrors.title = 'Escribe un titular profesional.';
     if (input.title.trim().length > 160) clientErrors.title = 'Usa hasta 160 caracteres.';
     if ((input.summary ?? '').length > 2000) clientErrors.summary = 'Usa hasta 2000 caracteres.';
@@ -162,6 +122,7 @@ export function ProfilePage() {
     try {
       const saved = await cvApi.save(input);
       setProfile({
+        fullName: saved.fullName,
         title: saved.title,
         summary: saved.summary,
         location: saved.location,
@@ -172,6 +133,7 @@ export function ProfilePage() {
       });
       setSkillsText(saved.skills.join(', '));
       setProfileOwnerId(accountId);
+      await refreshAccount();
       setSaveSuccessOpen(true);
     } catch (saveError) {
       if (saveError instanceof ApiError && saveError.fieldErrors) setFieldErrors(saveError.fieldErrors);
@@ -209,29 +171,20 @@ export function ProfilePage() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">Crea tu CV una vez y reutilízalo al postularte. Puedes editarlo cuando quieras; cada candidatura conservará la versión enviada. No incluyas domicilio, fecha de nacimiento, identificaciones ni datos sensibles.</p>
         </header>
 
-        {accountError && <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">{accountError}</p>}
-        {accountNotice && <p className="mb-4 rounded-lg border border-green-200 bg-white px-4 py-3 text-sm text-green-800" role="status">{accountNotice}</p>}
-        <form onSubmit={handleAccountSave} className="mb-5 rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7" aria-busy={accountSaving}>
-          <h2 className="text-xl font-bold text-ink">Información de cuenta</h2>
-          <p className="mt-1 text-sm leading-5 text-ink-2">El correo también se usa para iniciar sesión; el cambio se aplicará de inmediato.</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-semibold text-ink" htmlFor="account-name">Nombre completo
-              <input id="account-name" className={inputClass} value={accountName} onChange={(event) => { setAccountName(event.target.value); setAccountFieldErrors((current) => ({ ...current, name: '' })); }} autoComplete="name" maxLength={150} required aria-invalid={Boolean(accountFieldErrors.name)} aria-describedby={accountFieldErrors.name ? 'account-name-error' : undefined} />
-              {accountFieldErrors.name && <span id="account-name-error" className="mt-1 block text-xs font-normal text-red-700">{accountFieldErrors.name}</span>}
-            </label>
-            <label className="block text-sm font-semibold text-ink" htmlFor="account-email">Correo de contacto
-              <input id="account-email" className={inputClass} type="email" value={accountEmail} onChange={(event) => { setAccountEmail(event.target.value); setAccountFieldErrors((current) => ({ ...current, email: '' })); }} autoComplete="email" maxLength={254} required aria-invalid={Boolean(accountFieldErrors.email)} aria-describedby={accountFieldErrors.email ? 'account-email-error' : undefined} />
-              {accountFieldErrors.email && <span id="account-email-error" className="mt-1 block text-xs font-normal text-red-700">{accountFieldErrors.email}</span>}
-            </label>
-          </div>
-          <button type="submit" disabled={accountSaving} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:opacity-60">{accountSaving ? 'Guardando…' : 'Guardar información'}</button>
-        </form>
-
         {error && <p className="mb-5 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
         <form onSubmit={handleSave} className="space-y-5">
           <section className="rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7">
             <h2 className="text-xl font-bold text-ink">Información principal</h2>
             <p className="mt-1 text-sm leading-5 text-ink-2">La ubicación (solo ciudad o estado) y el teléfono son opcionales. Si adjuntas tu CV a una postulación, esos datos también se compartirán con la empresa. Para pruebas académicas, usa información ficticia.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-semibold text-ink" htmlFor="cv-full-name">Nombre completo
+                <input id="cv-full-name" className={inputClass} value={profile.fullName} onChange={(event) => { setProfile((current) => ({ ...current, fullName: event.target.value })); setFieldErrors((current) => ({ ...current, fullName: '' })); }} autoComplete="name" maxLength={150} required aria-invalid={Boolean(fieldErrors.fullName)} aria-describedby={fieldErrors.fullName ? 'cv-full-name-error' : undefined} />
+                {fieldErrors.fullName && <span id="cv-full-name-error" className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.fullName}</span>}
+              </label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="cv-email">Correo de contacto
+                <input id="cv-email" className={`${inputClass} cursor-not-allowed bg-field`} value={account.email} readOnly aria-readonly="true" />
+              </label>
+            </div>
             <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-title">Titular profesional
               <input id="cv-title" className={inputClass} value={profile.title} onChange={(event) => setProfile((current) => ({ ...current, title: event.target.value }))} maxLength={160} required placeholder="Ej. Diseñadora UX con experiencia en investigación" />
               {fieldErrors.title && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.title}</span>}
@@ -309,7 +262,7 @@ export function ProfilePage() {
 
           <section className="rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7" aria-live="polite">
             <p className="text-sm font-semibold text-green-700">Vista previa</p>
-            <h2 className="mt-1 text-xl font-bold text-ink">{account.name}</h2>
+            <h2 className="mt-1 text-xl font-bold text-ink">{profile.fullName || account.name}</h2>
             {profile.title && <p className="mt-1 font-semibold text-ink-2">{profile.title}</p>}
             <p className="mt-2 text-sm text-ink-2">{account.email}{profile.phone ? ` · ${profile.phone}` : ''}</p>
             {profile.summary && <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-ink-2">{profile.summary}</p>}

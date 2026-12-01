@@ -19,11 +19,6 @@ export interface LoginInput {
   password: string;
 }
 
-export interface AccountProfileInput {
-  name: string;
-  email: string;
-}
-
 export interface ForgotPasswordInput {
   email: string;
 }
@@ -47,7 +42,5 @@ export const authApi = {
   resetPassword: (input: ResetPasswordInput) =>
     apiRequest<MessageResponse>('/api/identity/password/reset', { method: 'POST', body: input }),
   me: () => apiRequest<Account>('/api/identity/me'),
-  updateProfile: (input: AccountProfileInput) =>
-    apiRequest<Account>('/api/identity/profile', { method: 'PUT', body: input }),
   logout: () => apiRequest<void>('/api/identity/logout', { method: 'POST' }),
 };
