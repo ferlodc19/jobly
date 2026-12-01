@@ -130,8 +130,14 @@ export function ProfilePage() {
       setProfileOwnerId(accountId);
       setSaveSuccessOpen(true);
     } catch (saveError) {
-      if (saveError instanceof ApiError && saveError.fieldErrors) setFieldErrors(saveError.fieldErrors);
-      setError(saveError instanceof Error ? saveError.message : 'No se pudo guardar tu CV. Intenta de nuevo.');
+      if (saveError instanceof ApiError && saveError.fieldErrors) {
+        setFieldErrors(saveError.fieldErrors);
+        setError(saveError.code === 'validation_error'
+          ? 'Revisa los campos marcados en la sección Mi CV e inténtalo de nuevo.'
+          : saveError.message);
+      } else {
+        setError(saveError instanceof Error ? saveError.message : 'No se pudo guardar tu CV. Intenta de nuevo.');
+      }
     } finally {
       setSaving(false);
     }
@@ -167,11 +173,11 @@ export function ProfilePage() {
 
         <ProfileNameForm key={`${account.id}:${account.name}`} account={account} />
 
-        {error && <p className="mb-5 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
         <form onSubmit={handleSave} className="space-y-5">
           <section className="rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7">
             <h2 className="text-xl font-bold text-ink">Mi CV</h2>
             <p className="mt-1 text-sm text-ink-2">Edita y guarda por separado la información profesional que adjuntarás a tus postulaciones.</p>
+            {error && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
             <h3 className="mt-5 text-lg font-bold text-ink">Información profesional</h3>
             <p className="mt-1 text-sm leading-5 text-ink-2">La ubicación (solo ciudad o estado) y el teléfono son opcionales. Si adjuntas tu CV a una postulación, esos datos también se compartirán con la empresa. Para pruebas académicas, usa información ficticia.</p>
             <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-title">Titular profesional
@@ -325,7 +331,7 @@ function ProfileNameForm({ account }: { account: Account }) {
             <input id="profile-email" className={`${inputClass} cursor-not-allowed bg-field`} type="email" value={account.email} readOnly aria-readonly="true" />
           </label>
         </div>
-        <button type="submit" disabled={saving} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar nombre'}</button>
+        <button type="submit" disabled={saving} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar'}</button>
       </form>
     </>
   );
