@@ -1,124 +1,93 @@
 # Jobly
 
-Jobly es un prototipo de plataforma de empleo. Reúne una interfaz para explorar vacantes y empresas, y una arquitectura backend preparada para crecer hacia reseñas, sueldos, entrevistas y candidaturas.
+Jobly es un proyecto académico de bolsa de trabajo. El repositorio usa exclusivamente cuentas, empresas, vacantes y postulaciones sintéticas de prueba. No agregues datos personales reales ni secretos a Git.
 
-> **Estado:** el frontend consulta Jobs y Companies a través del gateway; Identity ya ofrece registro, inicio y cierre de sesión, consulta de sesión y recuperación de contraseña en local.
+## Funciones disponibles en el código
 
-## Funcionalidades actuales
+- **Candidatos:** registro e inicio de sesión con cookie `HttpOnly`, recuperación local de contraseña con Mailpit, CV estructurado en `/perfil`, vacantes guardadas, postulaciones con copia congelada del CV (`cvSnapshot`) y alertas de empleo.
+- **Reclutadores:** alta de una empresa por cuenta en `/para-empresas`, publicación y administración de vacantes en `/empresa/panel`, revisión de postulantes y actualización del estado de cada candidatura.
+- **Comunidad:** reseñas, votos útiles, salarios y experiencias de entrevista. Los aportes nuevos esperan moderación; `/moderacion` permite revisar los elementos pendientes.
+- **Exploración:** inicio, empleos, empresas, perfiles de empresa y sueldos consumen los servicios HTTP a través del Gateway.
 
-- Inicio, busqueda y detalle de empleos consultan la API. Vacantes guardadas y postulaciones a vacantes internas se asocian a la cuenta y se persisten en MySQL.
-- Pestañas de guardados y postulaciones conectadas con Jobs; `/perfil` permite crear y reutilizar un CV estructurado. La carga privada de PDF y el portal de empresas quedan para fases posteriores.
-- Listado y perfiles de empresas desde la API; Reviews guarda reseñas autenticadas en estado pendiente y publica únicamente las aprobadas. Entrevistas aún usan datos de muestra.
-- Consulta de sueldos y alertas como demostraciones locales.
-- Registro e inicio de sesión con cookie HttpOnly; recuperación de contraseña con enlaces enviados a Mailpit en local.
-- Páginas de privacidad, términos, ayuda y una página 404.
+El registro y el inicio de sesión se realizan con correo electrónico y contraseña. La carga privada de PDF, el envío real del CV a empresas y el envío de correo fuera del entorno local aún no forman parte del flujo configurado. Mailpit captura los correos de desarrollo.
 
-El frontend consume Identity para el acceso y el CV, y Companies y Jobs para empresas, vacantes, guardados y postulaciones internas. En una postulación, el correo de la cuenta es el contacto principal, el teléfono y la carta son opcionales, y Jobs conserva un snapshot del CV. El registro todavía no entrega los datos a las empresas. Otras funciones indicadas como demostraciones siguen usando datos locales o de muestra.
+## Arquitectura
 
-## Tecnologías
-
-| Capa | Tecnología |
+| Servicio | Dominio de datos |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS y React Router |
-| Backend | ASP.NET Core Web API con .NET 10 y C# |
-| Gateway | YARP (reverse proxy) |
-| Persistencia prevista | MySQL 8.0 y Entity Framework Core (`Pomelo.EntityFrameworkCore.MySql` / `MySql.EntityFrameworkCore`) |
-| Mensajería prevista | RabbitMQ |
-| Contenedores | Docker y Docker Compose |
-| CI | GitHub Actions |
+| Identity | cuentas, sesiones y CV |
+| Companies | empresas |
+| Jobs | vacantes, guardados, postulaciones, alertas y notificaciones |
+| Reviews | reseñas, votos útiles y entrevistas |
+| Salaries | reportes salariales |
+| Gateway | validación de sesión y proxy HTTP YARP |
 
-## Estructura
-
-```text
-proyecto-web/
-├── backend/        Gateway y cinco servicios .NET
-├── frontend/       Aplicación React y TypeScript
-├── database/       Scripts de inicialización de MySQL 8.0
-├── docs/           Arquitectura, datos, Git y diseño
-├── .github/        CI y plantilla de Pull Request
-└── docker-compose.yml
-```
-
-Los servicios previstos son Identity, Companies, Jobs, Reviews y Salaries. Cada uno tiene una ruta propia en el gateway bajo `/api/`.
+Los servicios usan .NET 10, MySQL 8.0 y YARP. RabbitMQ está disponible en Compose para mensajería. El frontend usa React, TypeScript, Vite y Tailwind CSS.
 
 ## Requisitos
 
-- Node.js LTS y npm para el frontend.
-- Docker Desktop con Docker Compose para levantar el entorno completo.
-- .NET SDK 10 si vas a ejecutar servicios directamente en tu equipo.
+- Node.js y npm.
+- .NET SDK 10 para compilar el backend localmente.
+- Docker Desktop con Docker Compose para ejecutar la aplicación completa.
 
-## Ejecutar el frontend
+## Configuración y ejecución local
 
-Desde PowerShell, en la raíz del proyecto:
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-Vite muestra normalmente `http://localhost:5173`. Para que empleos y empresas carguen desde la API, inicia tambien Companies, Jobs, MySQL y el gateway.
-
-## Ejecutar backend e infraestructura con Docker
-
-Desde la raíz del proyecto:
+Desde la raíz del repositorio, crea `.env` a partir del ejemplo y define contraseñas ficticias para el entorno local. `.env` está excluido de Git.
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Edita `.env` y define contraseñas propias antes de levantar los servicios. Después:
+Para habilitar el usuario moderador sintético, define `MODERATOR_SEED_PASSWORD` en `.env` con una contraseña de desarrollo. Identity crea o actualiza esa cuenta al iniciar; la contraseña no se guarda en el repositorio.
+
+### Cuentas sintéticas de prueba
+
+- **Candidato:** regístrate en `/acceso` con un correo ficticio nuevo, por ejemplo `candidate.local@jobly.test`, y una contraseña de desarrollo. Los usuarios semilla `candidate@jobly.test` y `reviewer@jobly.test` solo aportan datos de demostración y no tienen contraseña configurada.
+- **Reclutador:** regístrate con otro correo ficticio nuevo, por ejemplo `recruiter.local@jobly.test`; después abre `/para-empresas` para registrar la empresa sintética que administrará esa cuenta.
+- **Moderador:** configura `MODERATOR_SEED_PASSWORD` en `.env` y accede con `moderator@jobly.test`. Identity crea o actualiza esta cuenta al iniciar. No compartas ni guardes la contraseña en Git.
+
+Los correos de ejemplo usan el dominio reservado `.test`. Usa contraseñas ficticias, únicas para el proyecto, y no incluyas información personal real.
+
+Aplica en MySQL las migraciones pendientes de `database/migrations/` en orden numérico antes de iniciar las versiones nuevas de los servicios. Los scripts de una base ya existente deben aplicarse según su estado actual; evita ejecutar dos veces migraciones que no comprueben previamente si sus cambios existen.
 
 ```powershell
-docker compose up --build
+docker compose up -d --build
 ```
 
-El Compose inicia MySQL 8.0, RabbitMQ, Mailpit, los servicios de backend, el gateway y sus dependencias. Mailpit captura en local los mensajes SMTP de recuperacion de contrasena; no los envia a correo externo. Las comprobaciones disponibles son:
-
-| Servicio | Dirección |
-|---|---|
-| Salud del gateway | http://localhost:5000/health |
-| Listado de empresas | http://localhost:5000/api/companies |
-| Listado de vacantes | http://localhost:5000/api/jobs |
-| Prueba del servicio Jobs a través del gateway | http://localhost:5000/api/jobs/ping |
-| Panel de RabbitMQ | http://localhost:15672 |
-| Bandeja de Mailpit | http://localhost:8025 |
-
-El frontend en contenedor es opcional y se activa con el perfil `web`:
+El frontend web de Compose se activa con el perfil `web` y se sirve en `http://localhost:3000`. Para desarrollo con Vite, usa otra terminal:
 
 ```powershell
-docker compose --profile web up --build
+npm --prefix frontend ci
+npm --prefix frontend run dev
 ```
 
-Luego abre http://localhost:3000. El contenedor consulta los catalogos de Companies y Jobs a traves del gateway.
+Vite normalmente sirve en `http://localhost:5173`. El Gateway está en `http://localhost:5000`; Mailpit en `http://localhost:8025` y su SMTP local en el puerto `1025`.
 
-## Desarrollo del backend sin contenedores de aplicación
+## Rutas de la aplicación
 
-Puedes dejar MySQL y RabbitMQ en Docker y ejecutar Companies, Jobs y el gateway con .NET. Inicia cada comando `dotnet run` en una terminal separada:
+- `/`, `/empleos`, `/empresas`, `/empresas/:slug`, `/sueldos`
+- `/guardados` (pestañas Guardados, Postulaciones y Alertas)
+- `/acceso`, `/perfil`, `/para-empresas`, `/empresa/panel`, `/moderacion`
+- `/terminos`, `/privacidad`, `/ayuda` y la página 404
+
+Las rutas privadas requieren una sesión válida. El Gateway elimina cualquier `X-User-Id` recibido desde el navegador y lo deriva de la cookie de sesión validada con Identity. Los endpoints de servicio a servicio no deben exponerse como rutas públicas.
+
+## Verificaciones locales
 
 ```powershell
-docker compose up mysql rabbitmq -d
-dotnet run --project backend/src/Services/Companies/Jobly.Companies.Api
-dotnet run --project backend/src/Services/Jobs/Jobly.Jobs.Api
-dotnet run --project backend/src/Gateway/Jobly.Gateway
+dotnet build backend/Jobly.slnx --no-restore
+npm --prefix frontend run lint
+npm --prefix frontend run build
+git diff --check
 ```
 
-Ejecuta Companies, Jobs y el gateway en terminales separadas. Companies y Jobs requieren ConnectionStrings__Default; Jobs consulta los resumenes de empresa por HTTP al servicio Companies. Los otros servicios siguen principalmente con /health y /api/<servicio>/ping.
+La compilación y el lint comprueban el código, pero la validación funcional completa requiere que MySQL y los contenedores actualizados estén activos. Usa solamente cuentas `@jobly.test` y datos inventados durante las pruebas.
 
-> Si cambias las credenciales de MySQL después de inicializar su volumen, Docker conservará los datos y la configuración anterior. `docker compose down -v` elimina ese volumen junto con sus datos; úsalo solo si quieres reiniciar la base desde cero.
-
-## Estado del backend
-
-- El gateway enruta `/api/identity`, `/api/companies`, `/api/jobs`, `/api/reviews` y `/api/salaries` a sus servicios.
-- Companies consulta MySQL 8.0 para lectura. Jobs consulta vacantes y persiste guardados; obtiene los resumenes de empresas mediante el API de Companies y valida cada sesion consultando Identity por HTTP.
-- Identity ofrece registro, login, sesion con cookie HttpOnly, consulta/cierre de sesion, recuperacion de contrasena y CRUD del CV estructurado. Jobs valida la sesion mediante Identity, persiste guardados y postulaciones internas con snapshot del CV. Reviews ofrece consulta paginada de reseñas aprobadas, creación autenticada pendiente de moderación y listado privado de reseñas propias. Salaries sigue limitado a salud y ping; votos de utilidad, entrevistas, JWT y eventos RabbitMQ siguen pendientes.
-- Inicio, empleos y empresas consumen sus servicios HTTP; guardados y postulaciones internas se asocian a la cuenta en MySQL. Sueldos, entrevistas, alertas y otras secciones aún incluyen datos locales o de muestra.
-
-## Documentación
+## Documentación adicional
 
 - [Arquitectura](docs/arquitectura.md)
-- [Reglas de base de datos](docs/base-de-datos.md)
+- [Reglas y esquema de base de datos](docs/base-de-datos.md)
+- [Guía de migraciones](database/README.md)
 - [Flujo de trabajo con Git](docs/flujo-de-trabajo.md)
 - [Diseño de interfaz](docs/design/README.md)
-- [Base de datos](database/README.md)
-- [Propuesta de contrato API para frontend](docs/contrato-api-frontend-propuesto.md)
+- [Contrato de API frontend](docs/contrato-api-frontend-propuesto.md)

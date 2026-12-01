@@ -1,4 +1,4 @@
-﻿import { apiRequest } from './apiClient';
+import { ApiError, apiRequest } from './apiClient';
 
 export interface CvExperience {
   position: string;
@@ -19,8 +19,11 @@ export interface CvEducation {
 }
 
 export interface CvProfile {
+  fullName: string;
+  email: string;
   title: string;
   summary: string;
+  location: string | null;
   phone: string | null;
   skills: string[];
   experience: CvExperience[];
@@ -28,10 +31,17 @@ export interface CvProfile {
   updatedAt: string;
 }
 
-export type CvProfileInput = Omit<CvProfile, 'updatedAt'>;
+export type CvProfileInput = Pick<CvProfile, 'title' | 'summary' | 'location' | 'phone' | 'skills' | 'experience' | 'education'>;
 
 export const cvApi = {
-  get: () => apiRequest<CvProfile | null>('/api/identity/cv'),
+  get: async () => {
+    try {
+      return await apiRequest<CvProfile>('/api/identity/cv');
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'CV_NOT_FOUND') return null;
+      throw error;
+    }
+  },
   save: (profile: CvProfileInput) =>
     apiRequest<CvProfile>('/api/identity/cv', { method: 'PUT', body: profile }),
 };

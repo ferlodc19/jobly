@@ -1,12 +1,14 @@
-﻿import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import { ApiError } from '../services/apiClient';
 import { cvApi, type CvEducation, type CvExperience, type CvProfileInput } from '../services/cvApi';
 
 const EMPTY_CV: CvProfileInput = {
   title: '',
   summary: '',
+  location: null,
   phone: null,
   skills: [],
   experience: [],
@@ -25,6 +27,7 @@ export function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (authLoading) return;
@@ -42,6 +45,7 @@ export function ProfilePage() {
         setProfile({
           title: nextProfile.title,
           summary: nextProfile.summary,
+          location: nextProfile.location,
           phone: nextProfile.phone,
           skills: nextProfile.skills,
           experience: nextProfile.experience,
@@ -85,18 +89,37 @@ export function ProfilePage() {
     setSaving(true);
     setError('');
     setNotice('');
+    setFieldErrors({});
     const input: CvProfileInput = {
       ...profile,
+      location: profile.location?.trim() || null,
       phone: profile.phone?.trim() || null,
       skills: skillsText.split(/[\n,]/).map((skill) => skill.trim()).filter(Boolean),
       experience: profile.experience.map((item) => ({ ...item, location: item.location?.trim() || null, end: item.current ? null : item.end?.trim() || null, description: item.description?.trim() || null })),
       education: profile.education.map((item) => ({ ...item, end: item.end?.trim() || null, description: item.description?.trim() || null })),
     };
+    const clientErrors: Record<string, string> = {};
+    if (!input.title.trim()) clientErrors.title = 'Escribe un titular profesional.';
+    if (input.title.trim().length > 160) clientErrors.title = 'Usa hasta 160 caracteres.';
+    if ((input.summary ?? '').length > 2000) clientErrors.summary = 'Usa hasta 2000 caracteres.';
+    if ((input.location ?? '').length > 120) clientErrors.location = 'Usa hasta 120 caracteres.';
+    if ((input.phone ?? '').length > 32) clientErrors.phone = 'Usa hasta 32 caracteres.';
+    const phoneDigits = input.phone?.replace(/\D/g, '') ?? '';
+    if (input.phone && (!/^[0-9+() .-]+$/.test(input.phone) || phoneDigits.length < 10 || phoneDigits.length > 15)) clientErrors.phone = 'Ingresa un teléfono de prueba con entre 10 y 15 dígitos.';
+    if (input.skills.length > 30) clientErrors.skills = 'Agrega hasta 30 habilidades.';
+    if (input.experience.length > 10) clientErrors.experience = 'Agrega hasta 10 experiencias.';
+    if (input.education.length > 10) clientErrors.education = 'Agrega hasta 10 estudios.';
+    if (Object.keys(clientErrors).length) {
+      setFieldErrors(clientErrors);
+      setSaving(false);
+      return;
+    }
     try {
       const saved = await cvApi.save(input);
       setProfile({
         title: saved.title,
         summary: saved.summary,
+        location: saved.location,
         phone: saved.phone,
         skills: saved.skills,
         experience: saved.experience,
@@ -106,6 +129,7 @@ export function ProfilePage() {
       setProfileOwnerId(accountId);
       setNotice('Tu CV quedó guardado y estará disponible para tus próximas postulaciones.');
     } catch (saveError) {
+      if (saveError instanceof ApiError && saveError.fieldErrors) setFieldErrors(saveError.fieldErrors);
       setError(saveError instanceof Error ? saveError.message : 'No se pudo guardar tu CV. Intenta de nuevo.');
     } finally {
       setSaving(false);
@@ -156,17 +180,25 @@ export function ProfilePage() {
               </label>
             </div>
             <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-title">Titular profesional
-              <input id="cv-title" className={inputClass} value={profile.title} onChange={(event) => setProfile((current) => ({ ...current, title: event.target.value }))} maxLength={120} required placeholder="Ej. Diseñadora UX con experiencia en investigación" />
+              <input id="cv-title" className={inputClass} value={profile.title} onChange={(event) => setProfile((current) => ({ ...current, title: event.target.value }))} maxLength={160} required placeholder="Ej. Diseñadora UX con experiencia en investigación" />
+              {fieldErrors.title && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.title}</span>}
             </label>
             <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-summary">Resumen profesional
-              <textarea id="cv-summary" className={textareaClass} value={profile.summary} onChange={(event) => setProfile((current) => ({ ...current, summary: event.target.value }))} maxLength={2000} rows={4} required placeholder="Describe brevemente tu perfil, fortalezas y objetivos profesionales." />
+              <textarea id="cv-summary" className={textareaClass} value={profile.summary} onChange={(event) => setProfile((current) => ({ ...current, summary: event.target.value }))} maxLength={2000} rows={4} placeholder="Describe brevemente tu perfil, fortalezas y objetivos profesionales." />
+              {fieldErrors.summary && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.summary}</span>}
+            </label>
+            <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-location">Ubicación <span className="font-normal text-ink-3">(opcional; ciudad o estado)</span>
+              <input id="cv-location" className={inputClass} value={profile.location ?? ''} onChange={(event) => setProfile((current) => ({ ...current, location: event.target.value || null }))} maxLength={120} placeholder="Ej. Guadalajara, Jalisco" />
+              {fieldErrors.location && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.location}</span>}
             </label>
             <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-phone">Teléfono <span className="font-normal text-ink-3">(opcional)</span>
-              <input id="cv-phone" className={inputClass} type="tel" inputMode="tel" autoComplete="tel" value={profile.phone ?? ''} onChange={(event) => setProfile((current) => ({ ...current, phone: event.target.value || null }))} maxLength={25} placeholder="Ej. +52 55 1234 5678" />
+              <input id="cv-phone" className={inputClass} type="tel" inputMode="tel" autoComplete="off" value={profile.phone ?? ''} onChange={(event) => setProfile((current) => ({ ...current, phone: event.target.value || null }))} maxLength={32} placeholder="Dato ficticio opcional para pruebas" />
+              {fieldErrors.phone && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.phone}</span>}
             </label>
             <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-skills">Habilidades
               <textarea id="cv-skills" className={textareaClass} value={skillsText} onChange={(event) => setSkillsText(event.target.value)} rows={2} placeholder="Separa tus habilidades con comas. Ej. JavaScript, Diseño de producto, Comunicación" />
               <span className="mt-1 block text-xs font-normal text-ink-3">Hasta 30 habilidades.</span>
+              {fieldErrors.skills && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.skills}</span>}
             </label>
           </section>
 
@@ -175,6 +207,7 @@ export function ProfilePage() {
               <div><h2 className="text-xl font-bold text-ink">Experiencia</h2><p className="mt-1 text-sm text-ink-2">Puedes incluir prácticas, proyectos o empleos.</p></div>
               <button type="button" onClick={() => setProfile((current) => ({ ...current, experience: [...current.experience, { position: '', company: '', location: null, start: '', end: null, current: false, description: null }] }))} disabled={profile.experience.length >= 10} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong px-3 text-sm font-semibold text-ink hover:bg-field disabled:opacity-50"><Plus className="h-4 w-4" />Agregar</button>
             </div>
+            {fieldErrors.experience && <p className="mb-3 text-sm text-red-700" role="alert">{fieldErrors.experience}</p>}
             {profile.experience.length === 0 ? <p className="mt-5 rounded-lg bg-field p-4 text-sm text-ink-2">Aún no agregas experiencia. Esta sección es opcional.</p> : (
               <div className="mt-5 space-y-4">
                 {profile.experience.map((item, index) => (
@@ -201,6 +234,7 @@ export function ProfilePage() {
               <div><h2 className="text-xl font-bold text-ink">Educación</h2><p className="mt-1 text-sm text-ink-2">Agrega estudios concluidos o en curso.</p></div>
               <button type="button" onClick={() => setProfile((current) => ({ ...current, education: [...current.education, { institution: '', program: '', start: '', end: null, description: null }] }))} disabled={profile.education.length >= 10} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong px-3 text-sm font-semibold text-ink hover:bg-field disabled:opacity-50"><Plus className="h-4 w-4" />Agregar</button>
             </div>
+            {fieldErrors.education && <p className="mb-3 text-sm text-red-700" role="alert">{fieldErrors.education}</p>}
             {profile.education.length === 0 ? <p className="mt-5 rounded-lg bg-field p-4 text-sm text-ink-2">Aún no agregas estudios. Esta sección es opcional.</p> : (
               <div className="mt-5 space-y-4">
                 {profile.education.map((item, index) => (
@@ -231,7 +265,7 @@ export function ProfilePage() {
             {profile.education.length > 0 && <div className="mt-5"><h3 className="text-sm font-bold text-ink">Educación</h3><ul className="mt-2 space-y-2">{profile.education.map((item, index) => <li key={index}><p className="text-sm font-semibold text-ink">{item.program || 'Programa'} · {item.institution || 'Institución'}</p><p className="text-xs text-ink-2">{[item.start, item.end].filter(Boolean).join(' · ')}</p></li>)}</ul></div>}
           </section>
 
-          <aside className="rounded-xl border border-line bg-amber-50 p-4 text-sm leading-6 text-amber-950">Jobly sigue siendo un prototipo académico. Para pruebas, usa datos ficticios y no incluyas teléfono real, domicilio, fecha de nacimiento, identificaciones ni otros datos sensibles. El CV no tiene URL pública; el portal de empresas y la carga de PDF aún no están disponibles.</aside>
+          <aside className="rounded-xl border border-line bg-amber-50 p-4 text-sm leading-6 text-amber-950">Jobly es un prototipo acad&eacute;mico. Usa datos ficticios y no incluyas domicilio, fecha de nacimiento, identificaciones ni otros datos sensibles. Tu CV solo se comparte con el reclutador cuando lo adjuntas a una postulaci&oacute;n interna; no tiene URL p&uacute;blica y a&uacute;n no admite archivos PDF.</aside>
           <div className="flex justify-end pb-4"><button type="submit" disabled={saving} className="inline-flex h-12 items-center justify-center rounded-lg bg-black px-7 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar CV'}</button></div>
         </form>
       </div>

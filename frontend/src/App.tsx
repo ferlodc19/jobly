@@ -10,11 +10,15 @@ import { CompaniesPage } from './pages/CompaniesPage';
 import { CompanyProfilePage } from './pages/CompanyProfilePage';
 import { HelpPage, PrivacyPage, TermsPage } from './pages/InformationPages';
 import { ReviewsPage, ReviewFormPage } from './pages/ReviewsPage';
-import { InterviewsPage, SalaryFormPage, SalariesPage, SalaryDetailPage } from './pages/InsightsPages';
+import { InterviewsPage } from './pages/InterviewPages';
+import { SalaryFormPage, SalariesPage, SalaryDetailPage } from './pages/SalaryPages';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { MyReviewsPage } from './pages/MyReviewsPage';
+import { ForEmployersPage } from './pages/ForEmployersPage';
+import { CompanyDashboardPage } from './pages/CompanyDashboardPage';
+import { ModerationPage } from './pages/ModerationPage';
 import { SavedJobsProvider } from './context/SavedJobsContext';
 import { ApplicationsProvider } from './context/ApplicationsContext';
 import { AuthProvider } from './context/AuthProvider';
@@ -51,7 +55,10 @@ function AppLayout() {
           <Route path="/sueldos/:puesto" element={<SalaryDetailPage />} />
           <Route path="/acceso" element={<AccessPage />} />
           <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/para-empresas" element={<ForEmployersPage />} />
+          <Route path="/empresa/panel" element={<CompanyDashboardPage />} />
           <Route path="/mis-resenas" element={<MyReviewsPage />} />
+          <Route path="/moderacion" element={<ModerationPage />} />
           <Route path="/privacidad" element={<PrivacyPage />} />
           <Route path="/terminos" element={<TermsPage />} />
           <Route path="/ayuda" element={<HelpPage />} />

@@ -4,6 +4,7 @@ import { apiRequest, buildQueryString } from './apiClient';
 import { toJobViewModel } from './jobMapper';
 
 export interface ApplicationInput {
+  attachProfileCv: boolean;
   phone?: string;
   coverLetter?: string;
 }
@@ -18,6 +19,8 @@ interface ApplicationApiDto {
   jobId: string;
   status: ApplicationStatus;
   createdAt: string;
+  contactEmail: string;
+  hasCvSnapshot: boolean;
   job: JobApiDto;
 }
 

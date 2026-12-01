@@ -1,4 +1,4 @@
-﻿-- Fase 1 de CV en perfil y snapshot de CV en postulaciones.
+-- Fase 1 de CV en perfil y snapshot de CV en postulaciones.
 -- Ejecutar después de las migraciones base de usuarios y vacantes.
 
 CREATE TABLE IF NOT EXISTS curriculos (

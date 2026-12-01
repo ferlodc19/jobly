@@ -74,7 +74,7 @@ export function PrivacyPage() {
       </Section>
 
       <Section title="3. Finalidades y consentimiento">
-        <p>El nombre y el correo se usan para administrar la cuenta; la contrase&ntilde;a verifica el acceso. El perfil guarda el CV estructurado. Al postularse, el correo de la cuenta funciona como contacto principal, el tel&eacute;fono es opcional y Jobs conserva un snapshot del CV y la carta opcional. El registro requiere aceptar este aviso y los T&eacute;rminos. Las vacantes guardadas y postulaciones se asocian a la cuenta y se almacenan en MySQL. El registro, el acceso y la recuperaci&oacute;n se comunican con Identity; el acceso con Google sigue sin estar habilitado.</p>
+        <p>El nombre y el correo se usan para administrar la cuenta; la contrase&ntilde;a verifica el acceso. El perfil guarda el CV estructurado. Al postularse, el correo de la cuenta funciona como contacto principal, el tel&eacute;fono es opcional y Jobs conserva un snapshot del CV y la carta opcional. El registro requiere aceptar este aviso y los T&eacute;rminos. Las vacantes guardadas y postulaciones se asocian a la cuenta y se almacenan en MySQL. El registro, el inicio de sesi&oacute;n y la recuperaci&oacute;n se comunican con Identity.</p>
       </Section>
 
       <Section title="4. Transferencias y proveedores">
@@ -114,7 +114,7 @@ export function TermsPage() {
       </Section>
 
       <Section title="3. Cuentas, acceso y vacantes guardadas">
-        <p>El registro, el inicio de sesi&oacute;n y la recuperaci&oacute;n de contrase&ntilde;a se conectan al backend local del prototipo. La recuperaci&oacute;n env&iacute;a un enlace a Mailpit, disponible solo durante el desarrollo en <code className="rounded bg-field px-1.5 py-0.5 text-sm">http://localhost:8025</code>; no se entrega a servicios de correo externos. El acceso con Google sigue siendo una demostraci&oacute;n visual. Las vacantes guardadas y las postulaciones internas se asocian a tu cuenta y se guardan en la base de datos del prototipo.</p>
+        <p>El registro y el inicio de sesi&oacute;n se realizan con correo electr&oacute;nico y contrase&ntilde;a y se conectan al backend local del prototipo. La recuperaci&oacute;n env&iacute;a un enlace a Mailpit, disponible solo durante el desarrollo en <code className="rounded bg-field px-1.5 py-0.5 text-sm">http://localhost:8025</code>; no se entrega a servicios de correo externos. Las vacantes guardadas y las postulaciones internas se asocian a tu cuenta y se guardan en la base de datos del prototipo.</p>
       </Section>
 
       <Section title="4. Uso permitido">
@@ -142,11 +142,11 @@ export function HelpPage() {
       <FictionalDataNotice />
 
       <Section title={<span>&iquest;Puedo iniciar sesi&oacute;n o crear una cuenta?</span>}>
-        <p>S&iacute;. El registro, el inicio de sesi&oacute;n y la recuperaci&oacute;n funcionan contra el backend local del prototipo. Las contrase&ntilde;as se guardan como hashes y los correos de recuperaci&oacute;n se capturan en Mailpit en <code className="rounded bg-field px-1.5 py-0.5 text-sm">http://localhost:8025</code>. Usa una contrase&ntilde;a de prueba que no reutilices en otros sitios. El acceso con Google sigue sin estar conectado.</p>
+        <p>S&iacute;. El registro y el inicio de sesi&oacute;n funcionan con correo electr&oacute;nico y contrase&ntilde;a contra el backend local del prototipo. Las contrase&ntilde;as se guardan como hashes y los correos de recuperaci&oacute;n se capturan en Mailpit en <code className="rounded bg-field px-1.5 py-0.5 text-sm">http://localhost:8025</code>. Usa una contrase&ntilde;a ficticia exclusiva para las pruebas.</p>
       </Section>
 
       <Section title={<span>&iquest;C&oacute;mo envío una postulaci&oacute;n?</span>}>
-        <p>Inicia sesi&oacute;n, crea tu CV en <Link to="/perfil" className="font-semibold text-[#0A7A33] underline">Mi perfil</Link> y vuelve a una vacante interna para registrar tu candidatura. Jobly guarda una copia del CV y puedes consultar el registro en <Link to="/guardados?tab=postulaciones" className="font-semibold text-[#0A7A33] underline">Mis postulaciones</Link>. El portal de empresas a&uacute;n no est&aacute; disponible, as&iacute; que registrar una candidatura no significa que la empresa haya recibido tu CV. Las vacantes externas te llevan al sitio indicado por la empresa.</p>
+        <p>Inicia sesi&oacute;n, crea tu CV en <Link to="/perfil" className="font-semibold text-[#0A7A33] underline">Mi perfil</Link> y vuelve a una vacante interna para registrar tu candidatura. Jobly guarda una copia del CV y puedes consultar el registro en <Link to="/guardados?tab=postulaciones" className="font-semibold text-[#0A7A33] underline">Mis postulaciones</Link>. Si adjuntas el CV, el reclutador puede consultarlo desde el panel de empresa. Las vacantes externas te llevan al sitio indicado por la empresa.</p>
       </Section>
 
       <Section title={<span>&iquest;C&oacute;mo funcionan las vacantes guardadas?</span>}>

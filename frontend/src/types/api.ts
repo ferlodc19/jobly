@@ -49,7 +49,7 @@ export interface JobApiDto {
   lookingFor: string[];
   responsibilities: string[];
   postedAt: string;
-  status: 'open' | 'closed';
+  status: 'open' | 'paused' | 'closed';
 }
 
 export type JobListingPage = PaginatedResult<JobWithCompanyMeta>;

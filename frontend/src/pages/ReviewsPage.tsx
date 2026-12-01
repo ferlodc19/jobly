@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, MessageSquareText, Star, ThumbsUp } from 'lucide-react';
 import type { Company } from '../types/jobly';
@@ -22,6 +22,9 @@ export function ReviewsPage() {
   const [reviews, setReviews] = useState<ReviewView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [voteError, setVoteError] = useState('');
+  const [votingId, setVotingId] = useState<string | null>(null);
+  const { account } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -71,6 +74,18 @@ export function ReviewsPage() {
     ? reviews.reduce((total, review) => total + review.rating, 0) / reviews.length
     : 0;
 
+  async function toggleHelpful(reviewId: string) {
+    if (!account) return;
+    setVotingId(reviewId);
+    setVoteError('');
+    try {
+      const result = await reviewsApi.toggleHelpful(reviewId);
+      setReviews((current) => current.map((review) => review.id === reviewId ? { ...review, helpfulCount: result.helpfulCount, userVoted: result.userVoted } : review));
+    } catch (voteFailure) {
+      setVoteError(voteFailure instanceof Error ? voteFailure.message : 'No se pudo guardar tu voto.');
+    } finally { setVotingId(null); }
+  }
+
   return (
     <main className="min-h-screen bg-field pb-16">
       <section className="border-b border-line bg-white">
@@ -96,6 +111,7 @@ export function ReviewsPage() {
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pt-7 sm:px-6 sm:pt-9" aria-label="Reseñas aprobadas">
+        {voteError && <p className="mb-4 rounded-lg border border-red-200 bg-white p-3 text-sm text-red-700" role="alert">{voteError}</p>}
         {reviews.length === 0 ? (
           <div className="rounded-xl border border-line bg-white px-6 py-12 text-center">
             <h2 className="text-xl font-bold text-ink">Aún no hay reseñas aprobadas</h2>
@@ -122,10 +138,9 @@ export function ReviewsPage() {
                   </div>
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm text-ink-2">
                     <span>{review.recommends ? 'Recomienda trabajar aquí' : 'No recomienda trabajar aquí'}</span>
-                    <span className="inline-flex items-center gap-2 text-xs text-ink-3" title="La votación de utilidad estará disponible en una fase posterior">
-                      <ThumbsUp className="h-4 w-4" aria-hidden="true" />
-                      {review.helpfulCount} votos útiles
-                    </span>
+                    {account ? <button type="button" disabled={votingId === review.id} aria-pressed={review.userVoted} onClick={() => { void toggleHelpful(review.id); }} className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors disabled:opacity-60 ${review.userVoted ? 'bg-mint-50 text-green-800' : 'text-ink-2 hover:bg-field'}`}>
+                      <ThumbsUp className="h-4 w-4" aria-hidden="true" /> {review.userVoted ? 'Te fue útil' : 'Útil'} · {review.helpfulCount}
+                    </button> : <Link to="/acceso" className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-ink-2 hover:bg-field"><ThumbsUp className="h-4 w-4" aria-hidden="true" />Útil · {review.helpfulCount} (inicia sesión)</Link>}
                   </div>
                 </article>
               );

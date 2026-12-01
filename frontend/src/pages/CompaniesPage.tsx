@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MapPin, Search, Star } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
-import { formatCompactCount } from '../services/mockData';
+import { formatCompactCount } from '../services/formatters';
 import { ApiError } from '../services/apiClient';
 import { getCompanies } from '../services/companiesApi';
 import type { Company } from '../types/jobly';

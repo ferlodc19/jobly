@@ -21,3 +21,17 @@ export function getCompanies(parameters: CompanySearchParams = {}) {
 export function getCompany(slug: string) {
   return apiRequest<CompanyApiDto>(`api/companies/${encodeURIComponent(slug)}`).then(toCompanyViewModel);
 }
+
+export type CompanyProfileInput = Pick<Company, 'name' | 'industry' | 'hq' | 'size'> & Pick<Company, 'website' | 'description'>;
+
+export function getMyCompany() {
+  return apiRequest<CompanyApiDto>('api/companies/me').then(toCompanyViewModel);
+}
+
+export function createCompany(input: CompanyProfileInput) {
+  return apiRequest<CompanyApiDto>('api/companies', { method: 'POST', body: input }).then(toCompanyViewModel);
+}
+
+export function updateMyCompany(input: CompanyProfileInput) {
+  return apiRequest<CompanyApiDto>('api/companies/me', { method: 'PUT', body: input }).then(toCompanyViewModel);
+}

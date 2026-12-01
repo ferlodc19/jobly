@@ -13,14 +13,14 @@ import {
   Users,
 } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
-import { MOCK_SALARIES } from '../data/mockInsights';
 import { ApiError } from '../services/apiClient';
 import { getCompany } from '../services/companiesApi';
 import { getJobs } from '../services/jobsApi';
+import { salariesApi, type SalaryReport } from '../services/salariesApi';
 import {
   formatCompactCount,
   formatSalaryRangeMXN,
-} from '../services/mockData';
+} from '../services/formatters';
 import type { Company, JobWithCompanyMeta } from '../types/jobly';
 
 const SUBRATING_LABELS = [
@@ -57,6 +57,7 @@ export function CompanyProfilePage() {
   const { slug } = useParams<{ slug: string }>();
   const [company, setCompany] = useState<Company | null>(null);
   const [companyJobs, setCompanyJobs] = useState<JobWithCompanyMeta[]>([]);
+  const [companySalaryReports, setCompanySalaryReports] = useState<SalaryReport[]>([]);
   const [companyJobsTotal, setCompanyJobsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -71,10 +72,11 @@ export function CompanyProfilePage() {
       setNotFound(false);
       setCompany(null);
       setCompanyJobs([]);
+      setCompanySalaryReports([]);
       setCompanyJobsTotal(0);
 
       if (!slug) {
-        setError('No se encontro la empresa solicitada.');
+        setError('No se encontró la empresa solicitada.');
         setNotFound(true);
         setLoading(false);
         return;
@@ -84,10 +86,16 @@ export function CompanyProfilePage() {
         .then(async (result) => {
           if (!active) return;
           setCompany(result);
-          const jobs = await getJobs({ companyId: result.id, status: 'open', page: 1, pageSize: 100 });
+          const [jobsResult, salaryResult] = await Promise.allSettled([
+            getJobs({ companyId: result.id, status: 'open', page: 1, pageSize: 100 }),
+            salariesApi.list({ companyId: result.id, period: 'monthly' }),
+          ]);
           if (!active) return;
-          setCompanyJobs(jobs.items);
-          setCompanyJobsTotal(jobs.total);
+          if (jobsResult.status === 'fulfilled') {
+            setCompanyJobs(jobsResult.value.items);
+            setCompanyJobsTotal(jobsResult.value.total);
+          }
+          if (salaryResult.status === 'fulfilled') setCompanySalaryReports(salaryResult.value.items);
         })
         .catch((requestError: unknown) => {
           if (!active) return;
@@ -134,7 +142,7 @@ export function CompanyProfilePage() {
 
   const reviewPath = `/empresas/${company.slug}/resenas`;
   const interviewPath = `/empresas/${company.slug}/entrevistas`;
-  const companySalary = MOCK_SALARIES.find((salary) => salary.companyId === company.id);
+  const companySalary = companySalaryReports[0];
   const salaryPath = companySalary
     ? `/sueldos/${salarySlug(companySalary.jobTitle)}?empresa=${company.slug}`
     : '/sueldos';
@@ -355,7 +363,7 @@ export function CompanyProfilePage() {
                 <span>
                   <span className="block text-sm font-semibold text-ink">Sueldos</span>
                   <span className="mt-1 block text-xs text-ink-2">
-                    {formatCompactCount(company.counts.salaries)} reportes
+                    {formatCompactCount(companySalaryReports.length)} reportes aprobados
                   </span>
                 </span>
                 <ArrowRight className="h-4 w-4 text-ink-3" aria-hidden="true" />
