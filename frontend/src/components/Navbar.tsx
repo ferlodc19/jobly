@@ -214,10 +214,9 @@ export function Navbar() {
           ) : (
             <Link
               to="/acceso"
-              aria-label="Cuenta e inicio de sesión"
-              className="w-11 h-11 inline-flex items-center justify-center text-ink hover:bg-field rounded-sm transition-colors"
+              className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-lg bg-black px-3.5 text-sm font-semibold text-white transition-colors hover:bg-ink sm:px-4"
             >
-              <CircleUser size={22} strokeWidth={1.8} aria-hidden="true" />
+              Iniciar sesión
             </Link>
           )}
         </div>
