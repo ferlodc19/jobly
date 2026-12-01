@@ -71,8 +71,8 @@ export function HomePage() {
       setCompaniesError('');
 
       Promise.allSettled([
-        getJobs({ status: 'open', page: 1, pageSize: 4 }),
-        getCompanies({ page: 1, pageSize: 4 }),
+        getJobs({ status: 'open', page: 1, pageSize: 8 }),
+        getCompanies({ page: 1, pageSize: 8 }),
         salariesApi.list({ period: 'monthly' }),
       ]).then(([jobsResult, companiesResult, salariesResult]) => {
         if (!active) return;
