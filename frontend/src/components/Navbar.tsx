@@ -214,7 +214,7 @@ export function Navbar() {
           ) : (
             <Link
               to="/acceso"
-              className="h-9 px-4 inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-green-600 text-[14px] font-semibold text-white transition-colors hover:bg-green-700"
+              className="h-9 px-3 inline-flex items-center justify-center whitespace-nowrap rounded-lg text-[15px] font-semibold text-ink transition-colors hover:bg-field hover:text-green-700"
             >
               Iniciar sesión
             </Link>
