@@ -5,6 +5,8 @@ import { Logo } from './Logo';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useAuth } from '../context/useAuth';
 import { alertsApi, type JobNotificationDto } from '../services/alertsApi';
+import { ApiError } from '../services/apiClient';
+import { getMyCompany } from '../services/companiesApi';
 
 export function Navbar() {
   const location = useLocation();
@@ -13,6 +15,19 @@ export function Navbar() {
   const [logoutError, setLogoutError] = useState('');
   const [notifications, setNotifications] = useState<JobNotificationDto[]>([]);
   const [notificationError, setNotificationError] = useState('');
+  const [companyAccountId, setCompanyAccountId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const accountId = account?.id;
+    if (!accountId) return;
+    let active = true;
+    void getMyCompany()
+      .then(() => { if (active) setCompanyAccountId(accountId); })
+      .catch((error: unknown) => {
+        if (active && error instanceof ApiError && error.status === 404) setCompanyAccountId(null);
+      });
+    return () => { active = false; };
+  }, [account?.id, location.pathname]);
 
   useEffect(() => {
     document.querySelectorAll('header details[open]').forEach((menu) => {
@@ -83,6 +98,7 @@ export function Navbar() {
     { to: '/empleos', label: 'Empleos', end: false },
     { to: '/empresas', label: 'Empresas', end: false },
     { to: '/sueldos', label: 'Sueldos', end: false },
+    ...(account && companyAccountId === account.id ? [{ to: '/empresa/panel', label: 'Mi empresa', end: false }] : []),
   ];
 
   return (

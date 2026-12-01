@@ -295,6 +295,8 @@ export function AccessPage() {
             </p>
           )}
 
+          {!isRecovering && !isResetting && <p className="mt-5 text-center text-xs leading-5 text-ink-3">¿Representas a una empresa y quieres publicar vacantes? <Link to="/para-empresas" className="font-semibold text-green-700 hover:underline">Ingresa al portal para empresas</Link></p>}
+
         </section>
       </div>
     </main>
