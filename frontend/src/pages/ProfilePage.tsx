@@ -168,7 +168,7 @@ export function ProfilePage() {
         <header className="mb-6 mt-3">
           <p className="text-sm font-semibold text-green-700">Tu cuenta</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink">Mi perfil y CV</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">Crea tu CV una vez y reutilízalo al postularte. Puedes editarlo cuando quieras; cada candidatura conservará la versión enviada. No incluyas domicilio, fecha de nacimiento, identificaciones ni datos sensibles.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">Crea tu CV una vez y reutilízalo al postularte. Puedes editarlo cuando quieras; cada candidatura conservará la versión enviada. No incluyas identificaciones ni datos sensibles.</p>
         </header>
 
         <ProfileNameForm key={`${account.id}:${account.name}`} account={account} />
@@ -179,7 +179,7 @@ export function ProfilePage() {
             <p className="mt-1 text-sm text-ink-2">Edita y guarda por separado la información profesional que adjuntarás a tus postulaciones.</p>
             {error && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
             <h3 className="mt-5 text-lg font-bold text-ink">Información profesional</h3>
-            <p className="mt-1 text-sm leading-5 text-ink-2">La ubicación (solo ciudad o estado) y el teléfono son opcionales. Si adjuntas tu CV a una postulación, esos datos también se compartirán con la empresa. Para pruebas académicas, usa información ficticia.</p>
+            <p className="mt-1 text-sm leading-5 text-ink-2">La ubicación (solo ciudad o estado) y el teléfono son opcionales. Si adjuntas tu CV a una postulación, esos datos también se compartirán con la empresa.</p>
             <label className="mt-4 block text-sm font-semibold text-ink" htmlFor="cv-title">Titular profesional
               <input id="cv-title" className={inputClass} value={profile.title} onChange={(event) => setProfile((current) => ({ ...current, title: event.target.value }))} maxLength={160} required placeholder="Ej. Diseñadora UX con experiencia en investigación" />
               {fieldErrors.title && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.title}</span>}
@@ -318,13 +318,16 @@ function ProfileNameForm({ account }: { account: Account }) {
   return (
     <>
       {error && <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
-      {notice && <p className="mb-4 rounded-lg border border-green-200 bg-white px-4 py-3 text-sm text-green-800" role="status">{notice}</p>}
+      {notice && <p id="profile-name-saved" className="mb-4 rounded-lg border border-green-200 bg-white px-4 py-3 text-sm text-green-800" role="status">{notice}</p>}
       <form onSubmit={handleSubmit} className="mb-5 rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7" aria-busy={saving}>
         <h2 className="text-xl font-bold text-ink">Mi perfil</h2>
         <p className="mt-1 text-sm leading-5 text-ink-2">Actualiza tu nombre aquí. El correo de la cuenta se mantiene protegido.</p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold text-ink" htmlFor="profile-full-name">Nombre completo
-            <input id="profile-full-name" className={inputClass} value={fullName} onChange={(event) => { setFullName(event.target.value); setFieldError(''); }} autoComplete="name" maxLength={150} required aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'profile-full-name-error' : undefined} />
+            <span className="relative mt-1.5 block">
+              <input id="profile-full-name" className={`${inputClass} mt-0 pr-10`} value={fullName} onChange={(event) => { setFullName(event.target.value); setFieldError(''); setNotice(''); }} autoComplete="name" maxLength={150} required aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'profile-full-name-error' : notice ? 'profile-name-saved' : undefined} />
+              {notice && <CheckCircle2 className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-green-700" aria-hidden="true" />}
+            </span>
             {fieldError && <span id="profile-full-name-error" className="mt-1 block text-xs font-normal text-red-700">{fieldError}</span>}
           </label>
           <label className="block text-sm font-semibold text-ink" htmlFor="profile-email">Correo de contacto
