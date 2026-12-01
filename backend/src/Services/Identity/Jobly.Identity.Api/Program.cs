@@ -27,6 +27,101 @@ app.MapGet("/health", () => Results.Ok(new { service = "Identity", status = "ok"
 var api = app.MapGroup("/api/identity");
 api.MapGet("/ping", () => Results.Ok(new { service = "Identity", message = "pong" }));
 
+api.MapGet("/cv", async (
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    var session = await FindCurrentAccountAsync(httpContext, connectionString, cancellationToken);
+    if (session.Unavailable) return StorageUnavailable("No se pudo consultar la sesión. Intenta de nuevo más tarde.");
+    if (session.Account is null) return InvalidSession();
+
+    try
+    {
+        await using var connection = await OpenConnectionAsync(connectionString, cancellationToken);
+        await using var command = new MySqlCommand("""
+            SELECT titular, resumen, telefono, habilidades, experiencia, educacion, actualizado_en
+            FROM curriculos WHERE usuario_id = @userId LIMIT 1
+            """, connection);
+        command.Parameters.AddWithValue("@userId", session.Account.Id);
+        await using var reader = await command.ExecuteReaderAsync(System.Data.CommandBehavior.SingleRow, cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return Results.Ok(null);
+
+        var cv = new CvProfileDto(
+            reader.GetString("titular"),
+            reader.IsDBNull(reader.GetOrdinal("resumen")) ? string.Empty : reader.GetString("resumen"),
+            reader.IsDBNull(reader.GetOrdinal("telefono")) ? null : reader.GetString("telefono"),
+            ReadJson<string[]>(reader, "habilidades"),
+            ReadJson<CvExperience[]>(reader, "experiencia"),
+            ReadJson<CvEducation[]>(reader, "educacion"),
+            DateTime.SpecifyKind(reader.GetDateTime("actualizado_en"), DateTimeKind.Utc).ToString("O"));
+        return Results.Ok(cv);
+    }
+    catch (MySqlException)
+    {
+        return StorageUnavailable("No se pudo consultar tu CV. Intenta de nuevo más tarde.");
+    }
+    catch (InvalidOperationException)
+    {
+        return StorageUnavailable("No se pudo consultar tu CV. Intenta de nuevo más tarde.");
+    }
+    catch (System.Text.Json.JsonException)
+    {
+        return StorageUnavailable("No se pudo leer el CV guardado. Intenta de nuevo más tarde.");
+    }
+});
+
+api.MapPut("/cv", async (
+    CvProfileRequest request,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    var session = await FindCurrentAccountAsync(httpContext, connectionString, cancellationToken);
+    if (session.Unavailable) return StorageUnavailable("No se pudo validar la sesión. Intenta de nuevo más tarde.");
+    if (session.Account is null) return InvalidSession();
+
+    var errors = ValidateCv(request);
+    if (errors.Count > 0) return ValidationFailure(errors);
+
+    var skills = request.Skills!.Select(value => value.Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(30).ToArray();
+    var experience = request.Experience!.Select(item => new CvExperience(
+        item.Position!.Trim(), item.Company!.Trim(), Clean(item.Location), item.Start!.Trim(), Clean(item.End),
+        item.Current, Clean(item.Description))).ToArray();
+    var education = request.Education!.Select(item => new CvEducation(
+        item.Institution!.Trim(), item.Program!.Trim(), item.Start!.Trim(), Clean(item.End), Clean(item.Description))).ToArray();
+
+    try
+    {
+        await using var connection = await OpenConnectionAsync(connectionString, cancellationToken);
+        await using var command = new MySqlCommand("""
+            INSERT INTO curriculos (usuario_id, titular, resumen, telefono, habilidades, experiencia, educacion)
+            VALUES (@userId, @title, @summary, @phone, @skills, @experience, @education)
+            ON DUPLICATE KEY UPDATE titular = VALUES(titular), resumen = VALUES(resumen),
+                telefono = VALUES(telefono), habilidades = VALUES(habilidades),
+                experiencia = VALUES(experiencia), educacion = VALUES(educacion)
+            """, connection);
+        command.Parameters.AddWithValue("@userId", session.Account.Id);
+        command.Parameters.AddWithValue("@title", request.Title!.Trim());
+        command.Parameters.AddWithValue("@summary", request.Summary!.Trim());
+        command.Parameters.AddWithValue("@phone", (object?)Clean(request.Phone) ?? DBNull.Value);
+        command.Parameters.AddWithValue("@skills", System.Text.Json.JsonSerializer.Serialize(skills));
+        command.Parameters.AddWithValue("@experience", System.Text.Json.JsonSerializer.Serialize(experience));
+        command.Parameters.AddWithValue("@education", System.Text.Json.JsonSerializer.Serialize(education));
+        await command.ExecuteNonQueryAsync(cancellationToken);
+
+        return Results.Ok(new CvProfileDto(
+            request.Title.Trim(), request.Summary.Trim(), Clean(request.Phone), skills, experience, education,
+            DateTime.UtcNow.ToString("O")));
+    }
+    catch (MySqlException)
+    {
+        return StorageUnavailable("No se pudo guardar tu CV. Intenta de nuevo más tarde.");
+    }
+    catch (InvalidOperationException)
+    {
+        return StorageUnavailable("No se pudo guardar tu CV. Intenta de nuevo más tarde.");
+    }
+});
+
 api.MapPost("/register", async (
     RegisterRequest request,
     IPasswordHasher<Account> passwordHasher,
@@ -167,7 +262,7 @@ api.MapGet("/me", async (HttpContext httpContext, CancellationToken cancellation
     {
         await using var connection = await OpenConnectionAsync(connectionString, cancellationToken);
         await using var command = new MySqlCommand(
-            "SELECT u.id, u.nombre, u.correo FROM sesiones_usuario s " +
+            "SELECT u.id, u.nombre, u.correo, s.expira_en FROM sesiones_usuario s " +
             "INNER JOIN usuarios u ON u.id = s.usuario_id " +
             "WHERE s.token_hash = @tokenHash AND s.expira_en > UTC_TIMESTAMP() LIMIT 1",
             connection);
@@ -180,10 +275,13 @@ api.MapGet("/me", async (HttpContext httpContext, CancellationToken cancellation
             return InvalidSession();
         }
 
-        return Results.Ok(new PublicAccount(
+        var account = new PublicAccount(
             reader.GetString("id"),
             reader.IsDBNull(reader.GetOrdinal("nombre")) ? string.Empty : reader.GetString("nombre"),
-            reader.GetString("correo")));
+            reader.GetString("correo"));
+        var expiresAt = DateTime.SpecifyKind(reader.GetDateTime("expira_en"), DateTimeKind.Utc);
+        AppendSessionCookie(httpContext, sessionCookieName, rawToken, expiresAt - DateTime.UtcNow);
+        return Results.Ok(account);
     }
     catch (MySqlException)
     {
@@ -483,6 +581,87 @@ static void ValidatePassword(string? password, IDictionary<string, string> error
     }
 }
 
+static Dictionary<string, string> ValidateCv(CvProfileRequest request)
+{
+    var errors = new Dictionary<string, string>();
+    if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 120)
+        errors["title"] = "Escribe un titular profesional de hasta 120 caracteres.";
+    if (string.IsNullOrWhiteSpace(request.Summary) || request.Summary.Trim().Length > 2000)
+        errors["summary"] = "Escribe un resumen profesional de hasta 2000 caracteres.";
+    if (request.Phone?.Trim() is { Length: > 25 })
+        errors["phone"] = "El teléfono no puede superar 25 caracteres.";
+    else if (!string.IsNullOrWhiteSpace(request.Phone))
+    {
+        var phone = request.Phone.Trim();
+        if (phone.Count(char.IsAsciiDigit) is < 10 or > 15 ||
+            phone.Any(character => !char.IsAsciiDigit(character) && !"+() -.".Contains(character)))
+            errors["phone"] = "Escribe un teléfono válido con entre 10 y 15 dígitos.";
+    }
+
+    if (request.Skills is null || request.Skills.Length > 30 || request.Skills.Any(skill => string.IsNullOrWhiteSpace(skill) || skill.Trim().Length > 60))
+        errors["skills"] = "Agrega hasta 30 habilidades, con un máximo de 60 caracteres cada una.";
+    if (request.Experience is null || request.Experience.Length > 10 || request.Experience.Any(item =>
+            item is null || string.IsNullOrWhiteSpace(item.Position) || item.Position.Trim().Length > 120 ||
+            string.IsNullOrWhiteSpace(item.Company) || item.Company.Trim().Length > 120 ||
+            item.Location?.Length > 120 || item.Start?.Length > 50 || item.End?.Length > 50 || item.Description?.Length > 1500))
+        errors["experience"] = "Revisa los datos de experiencia. Puedes agregar hasta 10 registros.";
+    if (request.Education is null || request.Education.Length > 10 || request.Education.Any(item =>
+            item is null || string.IsNullOrWhiteSpace(item.Institution) || item.Institution.Trim().Length > 150 ||
+            string.IsNullOrWhiteSpace(item.Program) || item.Program.Trim().Length > 150 ||
+            item.Start?.Length > 50 || item.End?.Length > 50 || item.Description?.Length > 1000))
+        errors["education"] = "Revisa los datos de educación. Puedes agregar hasta 10 registros.";
+
+    return errors;
+}
+
+static async Task<SessionAccountLookup> FindCurrentAccountAsync(
+    HttpContext httpContext,
+    string? connectionString,
+    CancellationToken cancellationToken)
+{
+    if (!httpContext.Request.Cookies.TryGetValue("jobly.session", out var rawToken) ||
+        !TryHashSessionToken(rawToken, out var tokenHash))
+        return new SessionAccountLookup(null, false);
+
+    try
+    {
+        await using var connection = await OpenConnectionAsync(connectionString, cancellationToken);
+        await using var command = new MySqlCommand("""
+            SELECT u.id, u.nombre, u.correo
+            FROM sesiones_usuario s
+            INNER JOIN usuarios u ON u.id = s.usuario_id
+            WHERE s.token_hash = @tokenHash AND s.expira_en > UTC_TIMESTAMP()
+            LIMIT 1
+            """, connection);
+        command.Parameters.Add("@tokenHash", MySqlDbType.Binary, 32).Value = tokenHash;
+        await using var reader = await command.ExecuteReaderAsync(System.Data.CommandBehavior.SingleRow, cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return new SessionAccountLookup(null, false);
+
+        return new SessionAccountLookup(new PublicAccount(
+            reader.GetString("id"),
+            reader.IsDBNull(reader.GetOrdinal("nombre")) ? string.Empty : reader.GetString("nombre"),
+            reader.GetString("correo")), false);
+    }
+    catch (MySqlException)
+    {
+        return new SessionAccountLookup(null, true);
+    }
+    catch (InvalidOperationException)
+    {
+        return new SessionAccountLookup(null, true);
+    }
+}
+
+static T ReadJson<T>(MySqlDataReader reader, string columnName)
+{
+    if (reader.IsDBNull(reader.GetOrdinal(columnName)))
+        return System.Text.Json.JsonSerializer.Deserialize<T>("[]")!;
+    return System.Text.Json.JsonSerializer.Deserialize<T>(reader.GetString(columnName)) ??
+           System.Text.Json.JsonSerializer.Deserialize<T>("[]")!;
+}
+
+static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
 static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
 static IResult ValidationFailure(Dictionary<string, string> errors) => ApiFailure(
@@ -610,19 +789,6 @@ static async Task<string> CreateSessionAsync(
 
 static void AppendSessionCookie(HttpContext httpContext, string cookieName, string sessionToken, TimeSpan sessionLifetime)
 {
-    httpContext.Response.Cookies.Append(cookieName, sessionToken, new CookieOptions
-    {
-        HttpOnly = true,
-        Secure = true,
-        SameSite = SameSiteMode.Lax,
-        Path = "/api/identity",
-        IsEssential = true,
-        MaxAge = sessionLifetime,
-        Expires = DateTimeOffset.UtcNow.Add(sessionLifetime),
-    });
-}
-
-static void DeleteSessionCookie(HttpContext httpContext, string cookieName) =>
     httpContext.Response.Cookies.Delete(cookieName, new CookieOptions
     {
         HttpOnly = true,
@@ -630,6 +796,35 @@ static void DeleteSessionCookie(HttpContext httpContext, string cookieName) =>
         SameSite = SameSiteMode.Lax,
         Path = "/api/identity",
     });
+    httpContext.Response.Cookies.Append(cookieName, sessionToken, new CookieOptions
+    {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Lax,
+        Path = "/api",
+        IsEssential = true,
+        MaxAge = sessionLifetime,
+        Expires = DateTimeOffset.UtcNow.Add(sessionLifetime),
+    });
+}
+
+static void DeleteSessionCookie(HttpContext httpContext, string cookieName)
+{
+    httpContext.Response.Cookies.Delete(cookieName, new CookieOptions
+    {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Lax,
+        Path = "/api",
+    });
+    httpContext.Response.Cookies.Delete(cookieName, new CookieOptions
+    {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Lax,
+        Path = "/api/identity",
+    });
+}
 
 static bool TryHashSessionToken(string rawToken, out byte[] tokenHash)
 {
@@ -671,4 +866,17 @@ sealed record LoginRequest(string? Email, string? Password);
 sealed record ForgotPasswordRequest(string? Email);
 sealed record ResetPasswordRequest(string? Token, string? NewPassword);
 sealed record PublicAccount(string Id, string Name, string Email);
+sealed record CvProfileRequest(
+    string? Title,
+    string? Summary,
+    string? Phone,
+    string[]? Skills,
+    CvExperienceRequest[]? Experience,
+    CvEducationRequest[]? Education);
+sealed record CvExperienceRequest(string? Position, string? Company, string? Location, string? Start, string? End, bool Current, string? Description);
+sealed record CvEducationRequest(string? Institution, string? Program, string? Start, string? End, string? Description);
+sealed record CvProfileDto(string Title, string Summary, string? Phone, string[] Skills, CvExperience[] Experience, CvEducation[] Education, string UpdatedAt);
+sealed record CvExperience(string Position, string Company, string? Location, string Start, string? End, bool Current, string? Description);
+sealed record CvEducation(string Institution, string Program, string Start, string? End, string? Description);
+sealed record SessionAccountLookup(PublicAccount? Account, bool Unavailable);
 sealed record ApiError(string Code, string Message, Dictionary<string, string> FieldErrors);

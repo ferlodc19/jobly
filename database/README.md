@@ -41,3 +41,15 @@ En bases de datos existentes, ejecutar en este orden:
 2. `migrations/20261130-vacantes-filtros.sql`
 
 Las migraciones deben ejecutarse una sola vez sobre la base de datos correspondiente.
+
+## CV y postulaciones internas
+
+`curriculos` guarda un CV estructurado por cuenta: titular, resumen, teléfono opcional, habilidades, experiencia y educación. Identity es dueño de esos datos. `postulaciones` registra el correo de la cuenta, teléfono opcional, carta opcional y un snapshot JSON del CV enviado, para que futuras ediciones del perfil no alteren candidaturas anteriores. El CV no tiene URL pública y todavía no se cargan archivos PDF.
+
+Para bases existentes, aplica primero las migraciones de usuarios y vacantes y la migración `migrations/20261130-postulaciones-contacto.sql` si aún no está aplicada. Luego ejecuta `migrations/20261130-cv-perfil.sql` desde la raíz del repositorio:
+
+```powershell
+Get-Content -Raw .\database\migrations\20261130-cv-perfil.sql | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" jobly_db'
+```
+
+La migración crea `curriculos`, agrega `correo_contacto` y `cv_snapshot` si faltan, completa el correo de postulaciones existentes desde `usuarios` y asegura que el teléfono sea opcional. En instalaciones nuevas, `init/01-jobly.sql` incluye el esquema completo y no se necesita aplicar esta migración.

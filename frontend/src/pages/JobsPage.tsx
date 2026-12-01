@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
   MapPin,
@@ -19,6 +19,10 @@ import type { WorkModality } from '../types/jobly';
 import { formatSalaryRangeMXN } from '../services/mockData';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useApplications } from '../context/useApplications';
+import { useAuth } from '../context/useAuth';
+import { QuickApplyModal } from '../components/QuickApplyModal';
+import type { ApplicationInput } from '../services/applicationsApi';
+import { cvApi, type CvProfile } from '../services/cvApi';
 
 const PAGE_SIZE = 20;
 
@@ -40,7 +44,7 @@ function formatModalityLabel(modality: WorkModality): string {
 
 export function JobsPage() {
   const [searchParams] = useSearchParams();
-  const { savedIds, toggleSaveJob } = useSavedJobs();
+  const { savedIds, toggleSaveJob, pendingIds, error: savedError, clearError: clearSavedError } = useSavedJobs();
   const [activeTab, setActiveTab] = useState<'for_you' | 'search'>(() =>
     searchParams.has('q') || searchParams.has('l') ? 'search' : 'for_you'
   );
@@ -55,7 +59,15 @@ export function JobsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const { applyToJob, hasAppliedToJob } = useApplications();
+  const { applyToJob, hasAppliedToJob, loading: applicationsLoading, error: applicationsError } = useApplications();
+  const { account } = useAuth();
+  const navigate = useNavigate();
+  const [applyingJob, setApplyingJob] = useState<JobWithCompanyMeta | null>(null);
+  const [savedCv, setSavedCv] = useState<CvProfile | null>(null);
+  const [checkingCv, setCheckingCv] = useState(false);
+  const [applicationSubmitting, setApplicationSubmitting] = useState(false);
+  const [applicationNotice, setApplicationNotice] = useState('');
+  const [applicationNoticeIsError, setApplicationNoticeIsError] = useState(false);
   const [alertCreated, setAlertCreated] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [qualificationsNotice, setQualificationsNotice] = useState(false);
@@ -99,12 +111,40 @@ export function JobsPage() {
     return jobs.find((job) => job.id === selectedJobId) ?? jobs[0];
   }, [jobs, selectedJobId]);
 
-  function handleApply(job: JobWithCompanyMeta) {
+  async function handleApply(job: JobWithCompanyMeta) {
     if (job.applyMethod === 'external' && job.externalUrl) {
       window.open(job.externalUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    applyToJob(job.id, job.applyMethod);
+    if (!account) {
+      navigate('/acceso');
+      return;
+    }
+    setApplicationNotice('');
+    setApplicationNoticeIsError(false);
+    setCheckingCv(true);
+    try {
+      setSavedCv(await cvApi.get());
+      setApplyingJob(job);
+    } catch (error) {
+      setApplicationNotice(error instanceof Error ? error.message : 'No se pudo consultar tu CV. Intenta de nuevo.');
+      setApplicationNoticeIsError(true);
+    } finally {
+      setCheckingCv(false);
+    }
+  }
+
+  async function handleApplicationSubmit(input: ApplicationInput) {
+    if (!applyingJob) return;
+    setApplicationSubmitting(true);
+    try {
+      await applyToJob(applyingJob.id, input);
+      setApplyingJob(null);
+      setApplicationNotice('Tu postulaci\u00f3n se envi\u00f3 correctamente.');
+      setApplicationNoticeIsError(false);
+    } finally {
+      setApplicationSubmitting(false);
+    }
   }
 
   function handleSelectJob(jobId: string) {
@@ -261,6 +301,12 @@ export function JobsPage() {
 
       {/* Layout principal: Columna izquierda (lista) + Columna derecha (4 tarjetas) */}
       <div className="mx-auto max-w-container px-4 pt-6 sm:px-6 lg:px-16">
+        {savedError && (
+          <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">
+            {savedError}{' '}
+            <button type="button" onClick={clearSavedError} className="font-semibold underline">Cerrar</button>
+          </p>
+        )}
         {loadError ? (
           <div className="rounded-xl border border-line bg-white p-12 text-center shadow-xs" role="alert">
             <h2 className="text-[20px] font-bold text-ink">No pudimos cargar las vacantes</h2>
@@ -321,9 +367,10 @@ export function JobsPage() {
 
                       <button
                         type="button"
+                        disabled={pendingIds.includes(job.id)}
                         onClick={(e) => {
                           e.stopPropagation();
-                          toggleSaveJob(job.id);
+                          void toggleSaveJob(job.id);
                         }}
                         aria-label={isSaved ? 'Quitar de guardados' : 'Guardar empleo'}
                         className="rounded-sm p-1 text-ink transition-colors hover:bg-field"
@@ -429,12 +476,13 @@ export function JobsPage() {
                         className="inline-flex h-[42px] items-center gap-2 rounded-lg bg-mint-50 px-5 text-[14px] font-semibold text-green-700"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        Postulación de prueba registrada
+                        Ya te postulaste
                       </button>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => handleApply(activeJob)}
+                        onClick={() => { void handleApply(activeJob); }}
+                        disabled={checkingCv}
                         className="inline-flex h-[42px] items-center gap-2 rounded-lg bg-black px-5 text-[14px] font-semibold text-white transition-colors hover:bg-ink"
                       >
                         <Zap className="h-4 w-4 fill-white" />
@@ -450,7 +498,8 @@ export function JobsPage() {
 
                     <button
                       type="button"
-                      onClick={() => toggleSaveJob(activeJob.id)}
+                      disabled={pendingIds.includes(activeJob.id)}
+                      onClick={() => void toggleSaveJob(activeJob.id)}
                       aria-label={
                         savedIds.includes(activeJob.id)
                           ? 'Quitar de guardados'
@@ -465,11 +514,14 @@ export function JobsPage() {
                       )}
                     </button>
                   </div>
-                  {hasAppliedToJob(activeJob.id) && (
-                    <p className="mt-2 text-xs leading-5 text-ink-2" role="status">
-                      Solo se guardó en este navegador; todavía no se envió a la empresa. Puedes verla en{' '}
-                      <Link to="/guardados?tab=postulaciones" className="font-semibold text-green-700 hover:underline">Postulaciones</Link>.
+                  {applicationNotice && (
+                    <p className={`mt-3 text-sm leading-5 ${applicationNoticeIsError ? 'text-red-700' : 'text-green-700'}`} role={applicationNoticeIsError ? 'alert' : 'status'}>
+                      {applicationNotice}
+                      {!applicationNoticeIsError && <> Puedes consultarla en{' '}<Link to="/guardados?tab=postulaciones" className="font-semibold underline">Postulaciones</Link>.</>}
                     </p>
+                  )}
+                  {applicationsError && (
+                    <p className="mt-3 text-sm leading-5 text-red-700" role="alert">{applicationsError}</p>
                   )}
                 </section>
 
@@ -594,6 +646,16 @@ export function JobsPage() {
           </div>
         )}
       </div>
+      {applyingJob && (
+        <QuickApplyModal
+          job={applyingJob}
+          cv={savedCv}
+          email={account?.email ?? ''}
+          submitting={applicationSubmitting || applicationsLoading}
+          onClose={() => setApplyingJob(null)}
+          onSubmit={handleApplicationSubmit}
+        />
+      )}
     </div>
   );
 }

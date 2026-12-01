@@ -111,6 +111,47 @@ CREATE TABLE vacantes_guardadas (
 ) ENGINE=InnoDB;
 
 -- =========================================================
+-- 5. POSTULACIONES
+-- =========================================================
+CREATE TABLE postulaciones (
+  id VARCHAR(36) PRIMARY KEY,
+  usuario_id VARCHAR(36) NOT NULL,
+  vacante_id VARCHAR(36) NOT NULL,
+  correo_contacto VARCHAR(255) NOT NULL,
+  telefono_contacto VARCHAR(25) NULL,
+  carta_presentacion TEXT NULL,
+  cv_snapshot JSON NULL,
+  estado ENUM(
+    'enviada','en_revision','preseleccionada',
+    'entrevista','oferta','contratada','rechazada','cancelada'
+  ) NOT NULL DEFAULT 'enviada',
+  postulada_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actualizada_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT uq_postulacion_usuario_vacante UNIQUE (usuario_id, vacante_id),
+  CONSTRAINT fk_postulaciones_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  CONSTRAINT fk_postulaciones_vacante FOREIGN KEY (vacante_id) REFERENCES vacantes(id) ON DELETE CASCADE,
+  INDEX idx_postulaciones_usuario_fecha (usuario_id, postulada_en),
+  INDEX idx_postulaciones_estado (estado),
+  INDEX idx_postulaciones_vacante (vacante_id)
+) ENGINE=InnoDB;
+
+-- =========================================================
+-- 5.1 CURRÍCULOS
+-- =========================================================
+CREATE TABLE curriculos (
+  usuario_id VARCHAR(36) NOT NULL,
+  titular VARCHAR(120) NOT NULL,
+  resumen TEXT NOT NULL,
+  telefono VARCHAR(25) NULL,
+  habilidades JSON NOT NULL,
+  experiencia JSON NOT NULL,
+  educacion JSON NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (usuario_id),
+  CONSTRAINT fk_curriculos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- =========================================================
 -- 5. RESEÑAS
 -- =========================================================
 CREATE TABLE resenas (

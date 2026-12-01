@@ -1,59 +1,56 @@
-# Frontend de Jobly
+﻿# Frontend de Jobly
 
-Aplicaci&oacute;n construida con React, TypeScript, Vite y Tailwind CSS. Inicio, empleos y empresas consultan sus cat&aacute;logos mediante la API; el acceso y las operaciones autenticadas a&uacute;n son demostrativos.
+Aplicación construida con React, TypeScript, Vite y Tailwind CSS. Inicio, empleos, empresas, acceso, perfil, postulaciones y reseñas consumen los servicios disponibles mediante el API Gateway.
 
-## Requisitos
+## Requisitos y desarrollo
 
-- Node.js LTS y npm.
-
-## Desarrollo
-
-Desde esta carpeta:
+Se requiere Node.js LTS y npm. Desde esta carpeta:
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-Vite muestra la URL local, normalmente `http://localhost:5173`.
+Vite muestra la URL local, normalmente `http://localhost:5173`. El gateway local usa `http://localhost:5000` (`VITE_API_URL` en `.env.example`).
 
-## Comandos disponibles
+## Comandos
 
 ```powershell
 npm run lint
 npm run build
 ```
 
-`lint` ejecuta ESLint. `build` comprueba TypeScript y genera el sitio est&aacute;tico en `dist/`.
+`lint` ejecuta ESLint. `build` comprueba TypeScript y genera el sitio estático en `dist/`.
 
 ## Rutas
 
 | Ruta | Estado |
 |---|---|
-| `/` | Vacantes destacadas y empresas consultadas desde la API; sueldos y otras secciones siguen siendo de muestra |
-| `/empleos` | B&uacute;squeda, detalle y filtros por modalidad conectados a la API de Jobs; guardados y postulaciones se mantienen locales |
-| `/guardados` | Pestañas de vacantes guardadas y postulaciones de demostración (almacenamiento local) |
-| `/alertas` | Activación local de alertas de demostración; no envía avisos |
-| `/empresas` | Buscador y listado conectados a la API de Companies |
-| `/empresas/:slug` | Perfil conectado a Companies y lista de vacantes desde Jobs; resenas y salarios siguen de muestra |
-| `/empresas/:slug/resenas` | Reseñas de muestra y formulario demostrativo en `/resenas/nueva` |
-| `/empresas/:slug/entrevistas` | Experiencias y preguntas de entrevista de muestra |
-| `/sueldos` y `/sueldos/:puesto` | Búsqueda y reportes salariales ficticios; formulario en `/sueldos/agregar` |
-| `/acceso` | Interfaz de inicio, registro y recuperaci&oacute;n; sin servicio de cuentas |
-| `/privacidad` | Aviso de prototipo con datos institucionales ficticios; sustituir antes de publicar |
-| `/terminos` | T&eacute;rminos de la versi&oacute;n prototipo |
-| `/ayuda` | Preguntas frecuentes del prototipo |
-| Cualquier ruta no reconocida | Página 404 con accesos a las secciones principales |
+| `/` | Inicio conectado con vacantes y empresas de la API; secciones de salarios permanecen de muestra |
+| `/empleos` | Búsqueda, detalle, filtros, guardados y postulación interna conectados con Jobs |
+| `/guardados` | Vacantes guardadas y postulaciones de la cuenta |
+| `/alertas` | Demo local; no envía notificaciones |
+| `/empresas` | Catálogo conectado con Companies |
+| `/empresas/:slug` | Perfil conectado con Companies y Jobs |
+| `/empresas/:slug/resenas` | Reseñas aprobadas desde Reviews |
+| `/empresas/:slug/resenas/nueva` | Formulario autenticado; envía reseñas a revisión |
+| `/mis-resenas` | Reseñas propias y su estado de moderación |
+| `/empresas/:slug/entrevistas` | Experiencias de entrevista de muestra |
+| `/sueldos`, `/sueldos/:puesto`, `/sueldos/agregar` | Datos y formulario de muestra |
+| `/acceso` | Registro, inicio, recuperación y cambio de contraseña conectados con Identity |
+| `/perfil` | CV estructurado conectado con Identity |
+| `/privacidad`, `/terminos`, `/ayuda` | Páginas informativas del prototipo |
+| Cualquier ruta no reconocida | Página 404 |
 
-El acceso y las postulaciones todav&iacute;a son demostraciones: el clic de postularse se registra solo en el navegador y no se env&iacute;a a la empresa. Las vacantes guardadas tambi&eacute;n usan almacenamiento local. No introduzcas datos personales reales. Antes de activar cuentas, CV o postulaciones reales, se deben conectar los servicios y revisar los documentos legales.
+## Notas de prototipo
 
-## Variables de entorno
+Las reseñas nuevas se guardan como pendientes y no aparecen públicamente hasta ser aprobadas. La votación de utilidad aún no está conectada. Usa únicamente contenido ficticio para probar y no incluyas nombres, correos, teléfonos ni otros datos que identifiquen a una persona. Alertas, entrevistas y salarios todavía usan datos de muestra.
 
-`.env.example` incluye `VITE_API_URL` para el gateway. `apiClient.ts` centraliza JSON, cookies de sesion y errores; `jobsApi.ts` y `companiesApi.ts` alimentan las pantallas de empleos y empresas. `savedJobsApi.ts` queda preparado, pero Guardados espera los endpoints autenticados. Inicio, empleos y empresas usan `jobsApi.ts` y `companiesApi.ts`; sueldos, rese&ntilde;as, alertas, acceso y otras secciones a&uacute;n contienen datos de muestra.
+El CV no tiene carga de PDF y las postulaciones aún no se entregan a empresas. Antes de publicar el producto, sustituye los datos institucionales ficticios y revisa los textos legales.
 
 ## Contenedor
 
-Desde la ra&iacute;z del repositorio, el frontend opcional se puede iniciar con:
+Desde la raíz del repositorio, el frontend opcional se puede iniciar con:
 
 ```powershell
 docker compose --profile web up --build

@@ -11,7 +11,15 @@ export type SalaryPeriod = 'monthly' | 'annual';
 export type InterviewOutcome = 'accepted' | 'declined' | 'no_offer';
 export type InterviewExperience = 'positive' | 'neutral' | 'negative';
 export type InterviewDifficulty = 'easy' | 'medium' | 'hard';
-export type ApplicationStatus = 'sent' | 'viewed' | 'in_process' | 'closed';
+export type ApplicationStatus =
+  | 'sent'
+  | 'in_review'
+  | 'shortlisted'
+  | 'interview'
+  | 'offer'
+  | 'hired'
+  | 'rejected'
+  | 'cancelled';
 export type AlertFrequency = 'instant' | 'daily' | 'weekly';
 export type EmployerRole = 'owner' | 'recruiter';
 export type VerificationMethod = 'corporate_email' | 'document';
@@ -178,13 +186,10 @@ export interface UserProfile {
 
 export interface Application {
   id: string;
-  userId: string;
   jobId: string;
   status: ApplicationStatus;
   createdAt: string;
-  cvSnapshotUrl?: string;
-  answers: { questionId: string; answer: string }[];
-  channel: ApplyMethod;
+  job: JobWithCompanyMeta;
 }
 
 export interface JobAlert {
