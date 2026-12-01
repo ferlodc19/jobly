@@ -171,7 +171,7 @@ export function ProfilePage() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">Crea tu CV una vez y reutilízalo al postularte. Puedes editarlo cuando quieras; cada candidatura conservará la versión enviada. No incluyas identificaciones ni datos sensibles.</p>
         </header>
 
-        <ProfileNameForm key={`${account.id}:${account.name}`} account={account} />
+        <ProfileNameForm account={account} />
 
         <form onSubmit={handleSave} className="space-y-5">
           <section className="rounded-xl border border-line bg-white p-5 shadow-xs sm:p-7">
