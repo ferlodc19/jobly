@@ -1,15 +1,15 @@
-﻿import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, MapPin, Zap, Star, X } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
-import { MOCK_SALARIES } from '../data/mockInsights';
 import { ApiError } from '../services/apiClient';
 import { getCompanies } from '../services/companiesApi';
 import { getJobs } from '../services/jobsApi';
+import { salariesApi, type SalaryReport } from '../services/salariesApi';
 import {
   formatSalaryRangeMXN,
   formatCompactCount,
-} from '../services/mockData';
+} from '../services/formatters';
 import type { Company, JobWithCompanyMeta } from '../types/jobly';
 
 type HeroSearchTab = 'empleos' | 'empresas' | 'sueldos';
@@ -55,6 +55,7 @@ export function HomePage() {
 
   const [featuredJobs, setFeaturedJobs] = useState<JobWithCompanyMeta[]>([]);
   const [popularCompanies, setPopularCompanies] = useState<Company[]>([]);
+  const [salaryReports, setSalaryReports] = useState<SalaryReport[]>([]);
   const [jobsLoading, setJobsLoading] = useState(true);
   const [companiesLoading, setCompaniesLoading] = useState(true);
   const [jobsError, setJobsError] = useState('');
@@ -72,7 +73,8 @@ export function HomePage() {
       Promise.allSettled([
         getJobs({ status: 'open', page: 1, pageSize: 4 }),
         getCompanies({ page: 1, pageSize: 4 }),
-      ]).then(([jobsResult, companiesResult]) => {
+        salariesApi.list({ period: 'monthly' }),
+      ]).then(([jobsResult, companiesResult, salariesResult]) => {
         if (!active) return;
 
         if (jobsResult.status === 'fulfilled') {
@@ -86,6 +88,7 @@ export function HomePage() {
         } else {
           setCompaniesError(companiesResult.reason instanceof ApiError ? companiesResult.reason.message : 'No se pudieron cargar las empresas.');
         }
+        if (salariesResult.status === 'fulfilled') setSalaryReports(salariesResult.value.items);
       }).finally(() => {
         if (!active) return;
         setJobsLoading(false);
@@ -105,7 +108,7 @@ export function HomePage() {
     e.preventDefault();
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
-    if (location.trim()) params.set('l', location.trim());
+    if (location.trim()) params.set(activeTab === 'sueldos' ? 'location' : 'l', location.trim());
     const qs = params.toString();
 
     if (activeTab === 'empleos') {
@@ -407,8 +410,10 @@ export function HomePage() {
                   </span>
                   <Link
                     to={(() => {
-                      const salary = MOCK_SALARIES.find((item) => item.companyId === company.id);
-                      return salary ? `/sueldos/${salarySlug(salary.jobTitle)}?empresa=${company.slug}` : '/sueldos';
+                      const report = salaryReports.find((item) => item.companyId === company.id);
+                      return report
+                        ? `/sueldos/${salarySlug(report.jobTitle)}?companyId=${encodeURIComponent(company.id)}`
+                        : `/sueldos?companyId=${encodeURIComponent(company.id)}`;
                     })()}
                     className="inline-flex min-h-[36px] items-center hover:underline"
                   >

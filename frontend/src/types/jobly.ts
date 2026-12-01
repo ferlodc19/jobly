@@ -189,6 +189,8 @@ export interface Application {
   jobId: string;
   status: ApplicationStatus;
   createdAt: string;
+  contactEmail: string;
+  hasCvSnapshot: boolean;
   job: JobWithCompanyMeta;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -8,7 +8,6 @@ import {
   Star,
   Bell,
   Zap,
-  Pencil,
   CheckCircle2,
   BellRing,
 } from 'lucide-react';
@@ -16,13 +15,14 @@ import type { JobWithCompanyMeta } from '../types/jobly';
 import { ApiError } from '../services/apiClient';
 import { getJobs } from '../services/jobsApi';
 import type { WorkModality } from '../types/jobly';
-import { formatSalaryRangeMXN } from '../services/mockData';
+import { formatSalaryRangeMXN } from '../services/formatters';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useApplications } from '../context/useApplications';
 import { useAuth } from '../context/useAuth';
 import { QuickApplyModal } from '../components/QuickApplyModal';
 import type { ApplicationInput } from '../services/applicationsApi';
 import { cvApi, type CvProfile } from '../services/cvApi';
+import { alertsApi } from '../services/alertsApi';
 
 const PAGE_SIZE = 20;
 
@@ -69,8 +69,11 @@ export function JobsPage() {
   const [applicationNotice, setApplicationNotice] = useState('');
   const [applicationNoticeIsError, setApplicationNoticeIsError] = useState(false);
   const [alertCreated, setAlertCreated] = useState(false);
+  const [alertFormOpen, setAlertFormOpen] = useState(false);
+  const [alertSubmitting, setAlertSubmitting] = useState(false);
+  const [alertError, setAlertError] = useState('');
+  const [alertNotice, setAlertNotice] = useState('');
   const [showFullDescription, setShowFullDescription] = useState(false);
-  const [qualificationsNotice, setQualificationsNotice] = useState(false);
 
   const modalityFilter = selectedModality === 'all' ? undefined : selectedModality;
 
@@ -127,6 +130,11 @@ export function JobsPage() {
       setSavedCv(await cvApi.get());
       setApplyingJob(job);
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'CV_NOT_FOUND') {
+        setSavedCv(null);
+        setApplyingJob(job);
+        return;
+      }
       setApplicationNotice(error instanceof Error ? error.message : 'No se pudo consultar tu CV. Intenta de nuevo.');
       setApplicationNoticeIsError(true);
     } finally {
@@ -140,11 +148,29 @@ export function JobsPage() {
     try {
       await applyToJob(applyingJob.id, input);
       setApplyingJob(null);
-      setApplicationNotice('Tu postulaci\u00f3n se envi\u00f3 correctamente.');
+      setApplicationNotice(input.attachProfileCv ? 'Tu postulaci\u00f3n y la copia de tu CV quedaron guardadas en tu historial de Jobly.' : 'Tu postulaci\u00f3n qued\u00f3 guardada en tu historial de Jobly.');
       setApplicationNoticeIsError(false);
     } finally {
       setApplicationSubmitting(false);
     }
+  }
+
+  async function handleCreateAlert(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!account) { navigate('/acceso?returnUrl=%2Fempleos'); return; }
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const alertQuery = String(form.get('query') ?? '').trim();
+    const alertLocation = String(form.get('location') ?? '').trim();
+    const modality = String(form.get('modality') ?? '');
+    if (!alertQuery && !alertLocation) { setAlertError('Escribe una palabra clave o una ubicación.'); return; }
+    setAlertSubmitting(true); setAlertError(''); setAlertNotice('');
+    try {
+      await alertsApi.create({ query: alertQuery || undefined, location: alertLocation || undefined, modality: modality ? modality as 'presencial' | 'hibrido' | 'remoto' : undefined, frequency: 'instant' });
+      setAlertCreated(true); setAlertFormOpen(false); setAlertNotice('Alerta creada; aparecerá en la campana cuando se publique una vacante compatible.');
+      formElement.reset();
+    } catch (error) { setAlertError(error instanceof Error ? error.message : 'No se pudo crear la alerta.'); }
+    finally { setAlertSubmitting(false); }
   }
 
   function handleSelectJob(jobId: string) {
@@ -236,7 +262,7 @@ export function JobsPage() {
 
             <button
               type="button"
-              onClick={() => setAlertCreated((prev) => !prev)}
+              onClick={() => { if (!account) navigate('/acceso?returnUrl=%2Fempleos'); else { setAlertFormOpen(true); setAlertError(''); } }}
               className="inline-flex items-center gap-1.5 pb-3 text-[13px] font-semibold text-ink transition-colors hover:text-green-700 sm:absolute sm:right-0"
             >
               {alertCreated ? (
@@ -252,6 +278,7 @@ export function JobsPage() {
               )}
             </button>
           </div>
+          {alertNotice && <p className="mt-3 text-sm text-green-700" role="status">{alertNotice}</p>}
         </div>
       </section>
 
@@ -525,39 +552,17 @@ export function JobsPage() {
                   )}
                 </section>
 
-                {/* Tarjeta 2: Tus cualificaciones para este empleo */}
+                {/* Tarjeta 2: Habilidades solicitadas */}
                 <section className="rounded-xl border border-line bg-white p-6 shadow-xs sm:p-7">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-[19px] font-bold text-ink">
-                      Tus cualificaciones para este empleo
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setQualificationsNotice((visible) => !visible)}
-                      aria-expanded={qualificationsNotice}
-                      className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:text-green-700"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Editar</span>
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-[19px] font-bold text-ink">Habilidades solicitadas</h2>
+                    <Link to="/perfil" className="text-[13px] font-semibold text-green-700 hover:underline">Editar mi CV</Link>
                   </div>
-
-                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    {activeJob.skills.map((skill) => (
-                      <div
-                        key={skill}
-                        className="flex items-center gap-2 text-[14px] text-ink"
-                      >
-                        <CheckCircle2 className="h-4 w-4 shrink-0 fill-green-700 text-white" />
-                        <span>{skill}</span>
-                      </div>
-                    ))}
-                  </div>
-                  {qualificationsNotice && (
-                    <p className="mt-4 rounded-lg bg-field p-3 text-sm text-ink-2" role="status">
-                      La edición del perfil estará disponible cuando conectemos las cuentas. Estas cualificaciones son datos de muestra.
-                    </p>
-                  )}
+                  {activeJob.skills.length > 0 ? (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {activeJob.skills.map((skill) => <span key={skill} className="rounded-full bg-field px-3 py-1.5 text-sm text-ink-2">{skill}</span>)}
+                    </div>
+                  ) : <p className="mt-3 text-sm text-ink-2">La empresa no especificó habilidades para esta vacante.</p>}
                 </section>
 
                 {/* Tarjeta 3: A quién buscamos / Qué harás */}
@@ -656,6 +661,14 @@ export function JobsPage() {
           onSubmit={handleApplicationSubmit}
         />
       )}
+      {alertFormOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAlertFormOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="job-alert-title" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+          <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-green-700">Notificaciones de empleo</p><h2 id="job-alert-title" className="mt-1 text-xl font-bold text-ink">Crear alerta</h2></div><button type="button" aria-label="Cerrar" onClick={() => setAlertFormOpen(false)} className="grid h-9 w-9 place-items-center rounded-full border border-line text-ink">×</button></div>
+          <p className="mt-2 text-sm text-ink-2">Te avisaremos cuando se publique una vacante que coincida con la búsqueda.</p>
+          {alertError && <p className="mt-3 text-sm text-red-700" role="alert">{alertError}</p>}
+          <form onSubmit={(event) => { void handleCreateAlert(event); }} className="mt-4 space-y-3"><label className="block text-sm font-semibold text-ink">Puesto o palabras clave<input name="query" defaultValue={query} maxLength={180} placeholder="Ej. QA, diseño" className="mt-1.5 h-11 w-full rounded-lg border border-line-strong px-3 outline-none focus:border-green-700" /></label><label className="block text-sm font-semibold text-ink">Ubicación<input name="location" defaultValue={locationQuery} maxLength={120} placeholder="Ciudad o estado" className="mt-1.5 h-11 w-full rounded-lg border border-line-strong px-3 outline-none focus:border-green-700" /></label><label className="block text-sm font-semibold text-ink">Modalidad<select name="modality" defaultValue={selectedModality === 'all' ? '' : selectedModality} className="mt-1.5 h-11 w-full rounded-lg border border-line-strong px-3"><option value="">Cualquiera</option><option value="remoto">Remoto</option><option value="hibrido">Híbrido</option><option value="presencial">Presencial</option></select></label><div className="flex flex-wrap justify-end gap-2 pt-2"><button type="button" onClick={() => setAlertFormOpen(false)} className="min-h-11 rounded-lg border border-line px-4 text-sm font-semibold">Cancelar</button><button type="submit" disabled={alertSubmitting} className="min-h-11 rounded-lg bg-black px-4 text-sm font-semibold text-white disabled:opacity-60">{alertSubmitting ? 'Guardando…' : 'Crear alerta'}</button></div></form>
+        </section>
+      </div>}
     </div>
   );
 }

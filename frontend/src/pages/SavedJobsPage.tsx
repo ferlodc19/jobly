@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Bookmark, BriefcaseBusiness, ClipboardList, MapPin, Trash2 } from 'lucide-react';
 import { CompanyAvatar } from '../components/CompanyAvatar';
@@ -6,7 +6,8 @@ import { useApplications } from '../context/useApplications';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useAuth } from '../context/useAuth';
 import type { ApplicationStatus } from '../types/jobly';
-import { formatSalaryRangeMXN } from '../services/mockData';
+import { formatSalaryRangeMXN } from '../services/formatters';
+import { alertsApi, type JobAlertDto } from '../services/alertsApi';
 
 function formatModality(modality: string) {
   if (modality === 'hibrido') return 'Híbrido';
@@ -20,7 +21,7 @@ function formatApplicationDate(date: string) {
 
 const APPLICATION_STATUS: Record<ApplicationStatus, string> = {
   sent: 'Enviada',
-  in_review: 'En revision',
+  in_review: 'En revisión',
   shortlisted: 'Preseleccionada',
   interview: 'Entrevista',
   offer: 'Oferta',
@@ -31,7 +32,12 @@ const APPLICATION_STATUS: Record<ApplicationStatus, string> = {
 
 export function SavedJobsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'postulaciones' ? 'applications' : 'saved';
+  const requestedTab = searchParams.get('tab');
+  const activeTab = requestedTab === 'postulaciones' ? 'applications' : requestedTab === 'alertas' ? 'alerts' : 'saved';
+  const [alerts, setAlerts] = useState<JobAlertDto[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(true);
+  const [alertsError, setAlertsError] = useState('');
+  const [removingAlertId, setRemovingAlertId] = useState('');
   const { savedJobs, loading: savedLoading, error: savedError, clearError: clearSavedError, toggleSaveJob } = useSavedJobs();
   const { account } = useAuth();
   const {
@@ -42,8 +48,28 @@ export function SavedJobsPage() {
     refreshApplications,
   } = useApplications();
 
-  function selectTab(tab: 'guardados' | 'postulaciones') {
+  useEffect(() => {
+    if (activeTab !== 'alerts' || !account) return;
+    let active = true;
+    void alertsApi.list().then((items) => { if (active) { setAlerts(items); setAlertsError(''); } })
+      .catch((error: unknown) => { if (active) setAlertsError(error instanceof Error ? error.message : 'No se pudieron cargar las alertas.'); })
+      .finally(() => { if (active) setAlertsLoading(false); });
+    return () => { active = false; };
+  }, [activeTab, account]);
+
+  function selectTab(tab: 'guardados' | 'postulaciones' | 'alertas') {
     setSearchParams(tab === 'guardados' ? {} : { tab });
+  }
+
+  async function removeAlert(id: string) {
+    setRemovingAlertId(id);
+    setAlertsError('');
+    try {
+      await alertsApi.remove(id);
+      setAlerts((current) => current.filter((alert) => alert.id !== id));
+    } catch (error) {
+      setAlertsError(error instanceof Error ? error.message : 'No se pudo eliminar la alerta.');
+    } finally { setRemovingAlertId(''); }
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -67,12 +93,10 @@ export function SavedJobsPage() {
       <div className="mx-auto w-full max-w-[850px]">
         <header className="mb-5">
           <h1 className="text-[24px] font-bold tracking-[-0.02em] text-ink">
-            {activeTab === 'saved' ? 'Tu lista' : 'Mis postulaciones'}
+            {activeTab === 'saved' ? 'Tu lista' : activeTab === 'applications' ? 'Mis postulaciones' : 'Alertas de empleo'}
           </h1>
           <p className="mt-1 text-[16px] text-ink-2">
-            {activeTab === 'saved'
-              ? 'Las vacantes que marcaste para revisar después.'
-              : 'Consulta las vacantes en las que registraste interés.'}
+            {activeTab === 'saved' ? 'Las vacantes que marcaste para revisar después.' : activeTab === 'applications' ? 'Consulta las vacantes en las que registraste interés.' : 'Administra tus búsquedas guardadas y los avisos instantáneos.'}
           </p>
         </header>
 
@@ -100,6 +124,18 @@ export function SavedJobsPage() {
             className={`min-h-11 border-b-2 px-4 text-sm font-semibold transition-colors ${activeTab === 'applications' ? 'border-green-700 text-green-700' : 'border-transparent text-ink-2 hover:text-ink'}`}
           >
             Postulaciones
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="alerts-tab"
+            aria-selected={activeTab === 'alerts'}
+            tabIndex={activeTab === 'alerts' ? 0 : -1}
+            aria-controls="alerts-panel"
+            onClick={() => selectTab('alertas')}
+            className={`min-h-11 border-b-2 px-4 text-sm font-semibold transition-colors ${activeTab === 'alerts' ? 'border-green-700 text-green-700' : 'border-transparent text-ink-2 hover:text-ink'}`}
+          >
+            Alertas
           </button>
         </div>
 
@@ -166,7 +202,7 @@ export function SavedJobsPage() {
               </div>
             )}
           </section>
-        ) : (
+        ) : activeTab === 'applications' ? (
           <section id="applications-panel" role="tabpanel" aria-labelledby="applications-tab">
             {applicationsError && (
               <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">
@@ -221,6 +257,15 @@ export function SavedJobsPage() {
                 })}
               </div>
             )}
+          </section>
+        ) : (
+          <section id="alerts-panel" role="tabpanel" aria-labelledby="alerts-tab">
+            {alertsError && <p className="mb-4 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-red-700" role="alert">{alertsError}</p>}
+            {!account ? <div className="rounded-xl border border-line bg-white p-8 text-center"><h2 className="text-xl font-bold text-ink">Inicia sesión para ver tus alertas</h2><Link to="/acceso?returnUrl=%2Fguardados%3Ftab%3Dalertas" className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-black px-5 text-sm font-semibold text-white">Ir a acceso</Link></div>
+              : alertsLoading ? <div className="rounded-xl border border-line bg-white p-8 text-center text-sm text-ink-2" role="status">Cargando alertas…</div>
+                : alerts.length === 0 ? <div className="rounded-xl border border-line bg-white p-8 text-center"><h2 className="text-lg font-bold text-ink">Aún no tienes alertas</h2><p className="mt-2 text-sm text-ink-2">Crea una desde Empleos y recibirás avisos cuando aparezca una vacante compatible.</p><Link to="/empleos" className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-black px-5 text-sm font-semibold text-white">Buscar empleos</Link></div>
+                  : <div className="space-y-3">{alerts.map((alert) => <article key={alert.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white p-5"><div><h2 className="font-semibold text-ink">{alert.query || 'Cualquier puesto'}{alert.location ? ` · ${alert.location}` : ''}</h2><p className="mt-1 text-sm text-ink-2">{alert.modality ?? 'Cualquier modalidad'} · Instantánea</p></div><button type="button" disabled={removingAlertId === alert.id} onClick={() => { void removeAlert(alert.id); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:border-red-200 hover:text-red-700 disabled:opacity-60"><Trash2 className="h-4 w-4" />Eliminar</button></article>)}</div>}
+            <Link to="/alertas" className="mt-5 inline-flex min-h-10 items-center font-semibold text-green-700 hover:underline">Crear alerta de empleo <ArrowRight className="ml-2 h-4 w-4" /></Link>
           </section>
         )}
       </div>

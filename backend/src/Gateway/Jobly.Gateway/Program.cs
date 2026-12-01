@@ -1,4 +1,12 @@
+using Jobly.Gateway;
+
 var builder = WebApplication.CreateBuilder(args);
+var identityBaseUrl = builder.Configuration["Services:IdentityBaseUrl"] ?? "http://localhost:5101";
+builder.Services.AddHttpClient("IdentitySession", client =>
+{
+    client.BaseAddress = new Uri($"{identityBaseUrl.TrimEnd('/')}/", UriKind.Absolute);
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
@@ -11,6 +19,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 var app = builder.Build();
 
 app.UseCors();
+app.UseMiddleware<TrustedUserHeaderMiddleware>();
 app.MapGet("/health", () => Results.Ok(new { service = "Gateway", status = "ok" }));
 app.MapReverseProxy();
 

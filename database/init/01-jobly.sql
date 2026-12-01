@@ -14,6 +14,7 @@ CREATE TABLE usuarios (
   correo VARCHAR(255) NOT NULL UNIQUE,
   nombre VARCHAR(150) NULL,
   hash_contrasena VARCHAR(512) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  rol ENUM('user', 'moderator', 'admin') NOT NULL DEFAULT 'user',
   aviso_privacidad_version VARCHAR(32) NULL,
   terminos_version VARCHAR(32) NULL,
   consentimiento_legal_en DATETIME NULL,
@@ -49,6 +50,7 @@ CREATE TABLE empresas (
   id VARCHAR(36) PRIMARY KEY,
   slug VARCHAR(120) NOT NULL UNIQUE,
   nombre VARCHAR(150) NOT NULL,
+  reclutador_usuario_id VARCHAR(36) NULL UNIQUE,
   url_logo VARCHAR(500) NULL,
   color_avatar CHAR(7) NOT NULL DEFAULT '#20262E' COMMENT 'Paleta: #2B50EC, #7C3AED, #C2410C, #20262E, #0A8A3A',
   sector VARCHAR(100) NOT NULL,
@@ -57,6 +59,7 @@ CREATE TABLE empresas (
   anio_fundacion SMALLINT NULL,
   tipo_empresa VARCHAR(80) NULL,
   sitio_web VARCHAR(255) NULL,
+  descripcion TEXT NULL,
   calificacion DECIMAL(2,1) NOT NULL DEFAULT 0.0,
   pct_recomienda TINYINT UNSIGNED NOT NULL DEFAULT 0,
   pct_aprueba_director TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -91,7 +94,7 @@ CREATE TABLE vacantes (
   buscamos JSON NULL COMMENT 'Lista: A quién buscamos',
   funciones JSON NULL COMMENT 'Lista: Qué harás',
   publicada_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  estado ENUM('abierta', 'cerrada') NOT NULL DEFAULT 'abierta',
+  estado ENUM('abierta', 'pausada', 'cerrada') NOT NULL DEFAULT 'abierta',
   CONSTRAINT fk_vacantes_empresa FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
   INDEX idx_vacantes_busqueda (titulo, ubicacion, estado),
   INDEX idx_vacantes_fecha (publicada_en),
@@ -111,16 +114,81 @@ CREATE TABLE vacantes_guardadas (
 ) ENGINE=InnoDB;
 
 -- =========================================================
+-- 4.1 PERFILES, EXPERIENCIA Y EDUCACIÓN DEL CANDIDATO
+-- =========================================================
+CREATE TABLE perfiles_candidato (
+  id VARCHAR(36) NOT NULL,
+  usuario_id VARCHAR(36) NOT NULL,
+  titulo_profesional VARCHAR(180) NULL,
+  resumen_profesional TEXT NULL,
+  objetivo_profesional TEXT NULL,
+  habilidades_blandas JSON NULL,
+  experiencia_anios TINYINT UNSIGNED NULL,
+  area_profesional VARCHAR(120) NULL,
+  ubicacion VARCHAR(150) NULL,
+  modalidad_preferida ENUM('presencial','hibrida','remota','indiferente') DEFAULT 'indiferente',
+  tipo_empleo_preferido ENUM('tiempo_completo','medio_tiempo','temporal','practicas','freelance','indiferente') DEFAULT 'indiferente',
+  disponibilidad VARCHAR(100) NULL,
+  expectativa_salarial DECIMAL(10,2) NULL,
+  linkedin_url VARCHAR(500) NULL,
+  portafolio_url VARCHAR(500) NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_perfil_usuario (usuario_id),
+  KEY idx_perfil_area (area_profesional),
+  KEY idx_perfil_ubicacion (ubicacion),
+  CONSTRAINT fk_perfil_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE experiencia_laboral (
+  id VARCHAR(36) NOT NULL,
+  usuario_id VARCHAR(36) NOT NULL,
+  puesto VARCHAR(180) NOT NULL,
+  empresa VARCHAR(180) NOT NULL,
+  ubicacion VARCHAR(150) NULL,
+  tipo_empleo ENUM('tiempo_completo','medio_tiempo','temporal','practicas','freelance','otro') NULL,
+  fecha_inicio DATE NOT NULL,
+  fecha_fin DATE NULL,
+  actualmente_trabaja TINYINT(1) NOT NULL DEFAULT 0,
+  descripcion TEXT NULL,
+  logros TEXT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_experiencia_usuario (usuario_id),
+  KEY idx_experiencia_empresa (empresa),
+  CONSTRAINT fk_experiencia_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE educacion_candidato (
+  id VARCHAR(36) NOT NULL,
+  usuario_id VARCHAR(36) NOT NULL,
+  institucion VARCHAR(200) NOT NULL,
+  titulo VARCHAR(200) NULL,
+  nivel_educativo ENUM('secundaria','bachillerato','tecnico','licenciatura','ingenieria','maestria','doctorado','curso','certificacion','otro') NOT NULL,
+  area_estudio VARCHAR(150) NULL,
+  fecha_inicio DATE NULL,
+  fecha_fin DATE NULL,
+  actualmente_estudiando TINYINT(1) NOT NULL DEFAULT 0,
+  descripcion TEXT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_educacion_usuario (usuario_id),
+  KEY idx_educacion_institucion (institucion),
+  CONSTRAINT fk_educacion_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =========================================================
 -- 5. POSTULACIONES
 -- =========================================================
 CREATE TABLE postulaciones (
   id VARCHAR(36) PRIMARY KEY,
   usuario_id VARCHAR(36) NOT NULL,
   vacante_id VARCHAR(36) NOT NULL,
-  correo_contacto VARCHAR(255) NOT NULL,
-  telefono_contacto VARCHAR(25) NULL,
+  correo_contacto VARCHAR(255) NOT NULL DEFAULT '',
+  telefono_contacto VARCHAR(32) NULL,
   carta_presentacion TEXT NULL,
   cv_snapshot JSON NULL,
+  cv_url VARCHAR(500) NULL,
   estado ENUM(
     'enviada','en_revision','preseleccionada',
     'entrevista','oferta','contratada','rechazada','cancelada'
@@ -135,14 +203,40 @@ CREATE TABLE postulaciones (
   INDEX idx_postulaciones_vacante (vacante_id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE alertas_empleo (
+  id VARCHAR(36) PRIMARY KEY,
+  usuario_id VARCHAR(36) NOT NULL,
+  consulta VARCHAR(180) NULL,
+  ubicacion VARCHAR(120) NULL,
+  modalidad ENUM('presencial', 'hibrido', 'remoto') NULL,
+  frecuencia ENUM('instant', 'daily', 'weekly') NOT NULL DEFAULT 'instant',
+  activa BOOLEAN NOT NULL DEFAULT TRUE,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_alertas_usuario_activa (usuario_id, activa)
+) ENGINE=InnoDB;
+
+CREATE TABLE notificaciones (
+  id VARCHAR(36) PRIMARY KEY,
+  usuario_id VARCHAR(36) NOT NULL,
+  tipo VARCHAR(40) NOT NULL,
+  titulo VARCHAR(180) NOT NULL,
+  mensaje VARCHAR(500) NOT NULL,
+  enlace VARCHAR(500) NULL,
+  leida BOOLEAN NOT NULL DEFAULT FALSE,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notificaciones_usuario_fecha (usuario_id, creado_en),
+  INDEX idx_notificaciones_usuario_leida (usuario_id, leida)
+) ENGINE=InnoDB;
+
 -- =========================================================
 -- 5.1 CURRÍCULOS
 -- =========================================================
 CREATE TABLE curriculos (
   usuario_id VARCHAR(36) NOT NULL,
-  titular VARCHAR(120) NOT NULL,
-  resumen TEXT NOT NULL,
-  telefono VARCHAR(25) NULL,
+  titular VARCHAR(160) NOT NULL,
+  resumen TEXT NULL,
+  ubicacion VARCHAR(120) NULL,
+  telefono VARCHAR(32) NULL,
   habilidades JSON NOT NULL,
   experiencia JSON NOT NULL,
   educacion JSON NOT NULL,
@@ -177,6 +271,15 @@ CREATE TABLE resenas (
   INDEX idx_resenas_empresa_estado (empresa_id, estado_moderacion)
 ) ENGINE=InnoDB;
 
+CREATE TABLE votos_utiles_resenas (
+  resena_id VARCHAR(36) NOT NULL,
+  usuario_id VARCHAR(36) NOT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (resena_id, usuario_id),
+  CONSTRAINT fk_votos_utiles_resena FOREIGN KEY (resena_id) REFERENCES resenas(id) ON DELETE CASCADE,
+  INDEX idx_votos_utiles_usuario (usuario_id)
+) ENGINE=InnoDB;
+
 -- =========================================================
 -- 6. SUELDOS
 -- =========================================================
@@ -191,9 +294,11 @@ CREATE TABLE sueldos (
   pago_adicional INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Bonos o utilidades mensuales en MXN',
   periodo ENUM('mensual', 'anual') NOT NULL DEFAULT 'mensual',
   fecha_reporte DATE NOT NULL,
+  moderation_status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'approved',
   CONSTRAINT fk_sueldos_empresa FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
   CONSTRAINT fk_sueldos_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id) ON DELETE SET NULL,
-  INDEX idx_sueldos_filtro (puesto, ubicacion, anios_experiencia)
+  INDEX idx_sueldos_filtro (puesto, ubicacion, anios_experiencia),
+  INDEX idx_sueldos_moderation (moderation_status, fecha_reporte)
 ) ENGINE=InnoDB;
 
 -- =========================================================
@@ -213,19 +318,21 @@ CREATE TABLE entrevistas (
   origen ENUM('en_linea', 'recomendacion', 'reclutador') NOT NULL DEFAULT 'en_linea',
   relato TEXT NOT NULL,
   preguntas JSON NOT NULL COMMENT 'Lista de {pregunta, respuestaSugerida}',
+  moderation_status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'approved',
   CONSTRAINT fk_entrevistas_empresa FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
   CONSTRAINT fk_entrevistas_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id) ON DELETE SET NULL,
-  INDEX idx_entrevistas_empresa (empresa_id)
+  INDEX idx_entrevistas_empresa (empresa_id),
+  INDEX idx_entrevistas_moderation (moderation_status, empresa_id)
 ) ENGINE=InnoDB;
 
 -- =========================================================
 -- DATOS INICIALES (Del manual de Jobly)
 -- =========================================================
 
-INSERT INTO usuarios (id, correo, nombre, habilidades) VALUES
-('usr-01', 'demo@jobly.mx', 'Usuaria Demo', '["JavaScript", "Java", "Programación de software"]'),
-('usr-02', 'anon1@jobly.mx', 'Colaborador Anónimo 1', '["SQL", "Python"]'),
-('usr-03', 'anon2@jobly.mx', 'Colaborador Anónimo 2', '["Figma", "UX Research"]');
+INSERT INTO usuarios (id, correo, nombre, habilidades, rol) VALUES
+('usr-01', 'candidate@jobly.test', 'Candidato Demo', '["JavaScript", "SQL"]', 'user'),
+('usr-02', 'reviewer@jobly.test', 'Colaborador Demo', '["Python", "QA"]', 'user'),
+('usr-03', 'moderator@jobly.test', 'Moderador Demo', '["Revisión de contenido"]', 'moderator');
 
 INSERT INTO empresas (
   id, slug, nombre, url_logo, color_avatar, sector, sede, tamano, anio_fundacion, tipo_empresa, sitio_web,

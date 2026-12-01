@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 
 namespace Jobly.Reviews.Api.Services;
 
@@ -12,6 +12,17 @@ public sealed class CompanyDirectoryClient(HttpClient httpClient)
         return await httpClient.GetFromJsonAsync<CompanySummary[]>(
                    $"internal/companies/summaries?ids={query}", cancellationToken)
                ?? throw new HttpRequestException("Companies returned an empty summary response.");
+    }
+
+    public async Task UpdateMetricsAsync(string companyId, decimal rating, int recommendPct, int ceoApprovalPct, int reviewCount, string moderatorId, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch, $"internal/companies/{Uri.EscapeDataString(companyId)}/metrics")
+        {
+            Content = JsonContent.Create(new { rating, recommendPct, ceoApprovalPct, reviewCount }),
+        };
+        request.Headers.TryAddWithoutValidation("X-User-Id", moderatorId);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 }
 
