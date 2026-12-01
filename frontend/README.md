@@ -39,10 +39,10 @@ npm run build
 | `/sueldos`, `/sueldos/:puesto`, `/sueldos/agregar` | Datos y formulario de muestra |
 | `/acceso` | Registro, inicio, recuperación y cambio de contraseña conectados con Identity |
 | `/perfil` | CV estructurado conectado con Identity |
-| `/privacidad`, `/terminos`, `/ayuda` | Páginas informativas del prototipo |
+| `/privacidad`, `/terminos`, `/ayuda` | Páginas informativas |
 | Cualquier ruta no reconocida | Página 404 |
 
-## Notas de prototipo
+## Estado de funciones
 
 Las reseñas nuevas se guardan como pendientes y no aparecen públicamente hasta ser aprobadas. La votación de utilidad aún no está conectada. Usa únicamente contenido ficticio para probar y no incluyas nombres, correos, teléfonos ni otros datos que identifiquen a una persona. Alertas, entrevistas y salarios todavía usan datos de muestra.
 

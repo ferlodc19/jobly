@@ -163,7 +163,7 @@ export function CompanyDashboardPage() {
           <div><p className="text-sm font-semibold text-green-700">Portal de reclutadores</p><h1 className="mt-1 text-3xl font-bold text-ink">{company.name}</h1><p className="mt-1 text-sm text-ink-2">{company.industry} · {company.hq} · {company.size}</p></div>
           <button type="button" onClick={() => { setShowJobForm((value) => !value); setError(''); setFieldErrors({}); }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black px-5 text-sm font-semibold text-white hover:bg-ink"><BriefcaseBusiness className="h-4 w-4" />{showJobForm ? 'Cerrar formulario' : '+ Publicar vacante'}</button>
         </div>
-        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950">Prototipo académico: gestiona únicamente empresas, vacantes y postulaciones sintéticas.</p>
+        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950">Desde este panel puedes administrar vacantes y revisar las candidaturas recibidas.</p>
         {error && <p className="mt-4 rounded-lg border border-red-200 bg-white p-3 text-sm text-red-700" role="alert">{error}</p>}
         {notice && <p className="mt-4 rounded-lg border border-green-200 bg-white p-3 text-sm text-green-800" role="status">{notice}</p>}
 

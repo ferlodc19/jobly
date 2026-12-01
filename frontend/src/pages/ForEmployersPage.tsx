@@ -27,7 +27,14 @@ const initialCompanyDraft: CompanyDraft = {
 
 const fieldClass = 'mt-1.5 h-11 w-full rounded-lg border border-line-strong bg-white px-3.5 text-sm text-ink outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/15';
 const areaClass = 'mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3.5 py-3 text-sm text-ink outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/15';
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const emailPattern = /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$/i;
+const companySizes = new Set([
+  '1 a 50 empleados',
+  '51 a 200 empleados',
+  '201 a 500 empleados',
+  '501 a 1,000 empleados',
+  'Más de 1,000 empleados',
+]);
 
 export function ForEmployersPage() {
   const { account, loading: authLoading, login, register } = useAuth();
@@ -37,7 +44,7 @@ export function ForEmployersPage() {
   const [checking, setChecking] = useState(true);
   const [companyMissing, setCompanyMissing] = useState(false);
   const [completingRecruiterRegistration, setCompletingRecruiterRegistration] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [retryLookup, setRetryLookup] = useState(0);
@@ -97,9 +104,9 @@ export function ForEmployersPage() {
     const email = recruiter.email.trim().toLowerCase();
     const errors: Record<string, string> = {};
 
-    if (!name || name.length > 150) errors.name = 'Escribe tu nombre (hasta 150 caracteres).';
+    if (name.length < 2 || name.length > 150) errors.name = 'Escribe tu nombre completo (de 2 a 150 caracteres).';
     if (!email || email.length > 254 || !emailPattern.test(email)) errors.email = 'Escribe un correo válido.';
-    if (recruiter.password.length < 8 || recruiter.password.length > 128) {
+    if (recruiter.password.trim().length === 0 || recruiter.password.length < 8 || recruiter.password.length > 128) {
       errors.password = 'La contraseña debe tener entre 8 y 128 caracteres.';
     }
     if (!recruiter.legalConsent) errors.legalConsent = 'Acepta el aviso de privacidad y los términos para continuar.';
@@ -134,13 +141,13 @@ export function ForEmployersPage() {
     const email = loginDraft.email.trim().toLowerCase();
     const errors: Record<string, string> = {};
     if (!email || email.length > 254 || !emailPattern.test(email)) errors.email = 'Escribe un correo válido.';
-    if (!loginDraft.password) errors.password = 'Escribe tu contraseña.';
+    if (!loginDraft.password.trim()) errors.password = 'Escribe tu contraseña.';
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
       return;
     }
 
-    setSaving(true);
+    setIsSubmitting(true);
     setError('');
     setFieldErrors({});
     skipNextCompanyLookup.current = true;
@@ -151,7 +158,7 @@ export function ForEmployersPage() {
       skipNextCompanyLookup.current = false;
       setError(requestError instanceof Error ? requestError.message : 'No se pudo iniciar sesión. Intenta de nuevo.');
     } finally {
-      setSaving(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -168,16 +175,16 @@ export function ForEmployersPage() {
 
   function validateCompany(input: CompanyProfileInput) {
     const errors: Record<string, string> = {};
-    if (!input.name || input.name.length > 150) errors.name = 'Escribe el nombre (hasta 150 caracteres).';
-    if (!input.industry || input.industry.length > 100) errors.industry = 'Escribe el sector (hasta 100 caracteres).';
-    if (!input.hq || input.hq.length > 150) errors.hq = 'Escribe la ciudad o sede (hasta 150 caracteres).';
-    if (!input.size || input.size.length > 80) errors.size = 'Selecciona el tamaño de la empresa.';
+    if (!input.name || input.name.length < 2 || input.name.length > 150) errors.name = 'Escribe el nombre de la empresa (de 2 a 150 caracteres).';
+    if (!input.industry || input.industry.length < 2 || input.industry.length > 100) errors.industry = 'Escribe el sector (de 2 a 100 caracteres).';
+    if (!input.hq || input.hq.length < 2 || input.hq.length > 150) errors.hq = 'Escribe la ciudad o sede (de 2 a 150 caracteres).';
+    if (!input.size || !companySizes.has(input.size)) errors.size = 'Selecciona un tamaño válido para la empresa.';
     if ((input.description?.length ?? 0) > 5000) errors.description = 'Usa hasta 5000 caracteres.';
     if ((input.website?.length ?? 0) > 255) errors.website = 'Usa hasta 255 caracteres.';
     if (input.website && !errors.website) {
       try {
         const url = new URL(input.website);
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname) {
           errors.website = 'El sitio debe comenzar con http:// o https://.';
         }
       } catch {
@@ -197,7 +204,7 @@ export function ForEmployersPage() {
       return;
     }
 
-    setSaving(true);
+    setIsSubmitting(true);
     setError('');
     setFieldErrors({});
     let recruiterAccountCreated = false;
@@ -225,7 +232,7 @@ export function ForEmployersPage() {
       if (requestError instanceof ApiError && requestError.fieldErrors) setFieldErrors(requestError.fieldErrors);
       setError(requestError instanceof Error ? requestError.message : 'No se pudo registrar la empresa. Intenta de nuevo.');
     } finally {
-      setSaving(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -306,10 +313,10 @@ export function ForEmployersPage() {
                 <span>Paso 2 de 2 · Datos de la empresa</span>
               </div>
               <CompanyFields draft={companyDraft} onChange={setCompanyDraft} fieldErrors={fieldErrors} />
-              <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-950">Proyecto académico: usa información ficticia y no incluyas datos privados de personas.</p>
+              <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-950">No incluyas datos personales ni información confidencial en el perfil de tu empresa.</p>
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
                 <button type="button" onClick={() => { setStep(1); setError(''); setFieldErrors({}); }} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong px-5 text-sm font-semibold text-ink hover:bg-field">Volver</button>
-                <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black px-5 text-sm font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-60"><BriefcaseBusiness className="h-4 w-4" />{saving ? account ? 'Registrando empresa...' : 'Creando cuenta y empresa...' : 'Crear cuenta y registrar empresa'}</button>
+                <button type="submit" disabled={isSubmitting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black px-5 text-sm font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-60"><BriefcaseBusiness className="h-4 w-4" />{isSubmitting ? account ? 'Registrando empresa...' : 'Creando cuenta y empresa...' : 'Crear cuenta y registrar empresa'}</button>
               </div>
             </form>
           )}
@@ -326,7 +333,7 @@ export function ForEmployersPage() {
                 <input className={fieldClass} name="password" type="password" value={loginDraft.password} onChange={(event) => setLoginDraft((current) => ({ ...current, password: event.target.value }))} autoComplete="current-password" maxLength={128} required />
                 {fieldErrors.password && <span className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.password}</span>}
               </label>
-              <button type="submit" disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-60">{saving ? 'Iniciando sesión...' : 'Entrar al portal de empresas'}</button>
+              <button type="submit" disabled={isSubmitting} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-black px-5 text-sm font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-60">{isSubmitting ? 'Iniciando sesión...' : 'Entrar al portal de empresas'}</button>
             </form>
           )}
 
@@ -339,8 +346,8 @@ export function ForEmployersPage() {
                 </div>
               )}
               <CompanyFields draft={companyDraft} onChange={setCompanyDraft} fieldErrors={fieldErrors} />
-              <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-950">Proyecto académico: usa información ficticia y no incluyas datos privados de personas.</p>
-              <button type="submit" disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-black px-5 text-sm font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-60 sm:w-auto"><BriefcaseBusiness className="h-4 w-4" />{saving ? 'Guardando...' : 'Registrar empresa'}</button>
+              <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-950">No incluyas datos personales ni información confidencial en el perfil de tu empresa.</p>
+              <button type="submit" disabled={isSubmitting} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-black px-5 text-sm font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-60 sm:w-auto"><BriefcaseBusiness className="h-4 w-4" />{isSubmitting ? 'Guardando...' : 'Registrar empresa'}</button>
             </form>
           )}
 

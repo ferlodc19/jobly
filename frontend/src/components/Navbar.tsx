@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Bookmark, Bell, CircleHelp, CircleUser, LogOut, MessageSquareText, ShieldCheck, UserRound } from 'lucide-react';
+import { Bookmark, Bell, BriefcaseBusiness, CircleHelp, CircleUser, LogOut, MessageSquareText, ShieldCheck, UserRound } from 'lucide-react';
 import { Logo } from './Logo';
 import { useSavedJobs } from '../context/useSavedJobs';
 import { useAuth } from '../context/useAuth';
@@ -98,7 +98,6 @@ export function Navbar() {
     { to: '/empleos', label: 'Empleos', end: false },
     { to: '/empresas', label: 'Empresas', end: false },
     { to: '/sueldos', label: 'Sueldos', end: false },
-    ...(account && companyAccountId === account.id ? [{ to: '/empresa/panel', label: 'Mi empresa', end: false }] : []),
   ];
 
   return (
@@ -116,7 +115,7 @@ export function Navbar() {
         {/* Zona central: Navegación principal (desktop) */}
         <nav
           aria-label="Navegación principal"
-          className="hidden md:flex items-center h-full gap-8 lg:gap-12 justify-self-center"
+          className="hidden md:flex items-center h-full gap-4 lg:gap-8 xl:gap-12 justify-self-center"
         >
           {navItems.map((item) => (
             <NavLink
@@ -124,7 +123,7 @@ export function Navbar() {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `relative h-full inline-flex items-center text-[16px] font-semibold transition-colors ${
+                `relative h-full inline-flex items-center text-sm lg:text-base font-semibold transition-colors ${
                   isActive
                     ? 'text-green-700'
                     : 'text-ink hover:text-green-700'
@@ -200,6 +199,9 @@ export function Navbar() {
                     <Link to="/perfil" onClick={closeAccountMenu} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-field hover:text-green-700">
                       <UserRound className="h-4 w-4 text-ink-3" aria-hidden="true" /> Mi perfil
                     </Link>
+                    {companyAccountId === account.id && <Link to="/empresa/panel" onClick={closeAccountMenu} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-field hover:text-green-700">
+                      <BriefcaseBusiness className="h-4 w-4 text-ink-3" aria-hidden="true" /> Mi empresa
+                    </Link>}
                     <Link to="/mis-resenas" onClick={closeAccountMenu} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-field hover:text-green-700">
                       <MessageSquareText className="h-4 w-4 text-ink-3" aria-hidden="true" /> Mis reseñas
                     </Link>
@@ -241,7 +243,7 @@ export function Navbar() {
       {/* Navegación secundaria visible en móvil */}
       <nav
         aria-label="Navegación móvil"
-        className="flex md:hidden items-center justify-center gap-5 overflow-x-auto border-t border-line h-12 px-4 bg-white"
+        className="flex w-full md:hidden items-center justify-center gap-3 sm:gap-5 overflow-x-hidden border-t border-line h-12 px-2 sm:px-4 bg-white"
       >
         {navItems.map((item) => (
           <NavLink
@@ -249,7 +251,7 @@ export function Navbar() {
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
-              `relative h-full shrink-0 inline-flex items-center text-[13px] sm:text-sm font-semibold ${
+              `relative h-full shrink-0 inline-flex items-center text-[12px] sm:text-sm font-semibold ${
                 isActive ? 'text-green-700' : 'text-ink'
               }`
             }

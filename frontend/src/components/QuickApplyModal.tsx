@@ -145,7 +145,7 @@ export function QuickApplyModal({ job, cv, email, submitting, onClose, onSubmit 
                 {fieldErrors.coverLetter && <span id="application-cover-letter-error" className="mt-1 block text-xs font-normal text-red-700">{fieldErrors.coverLetter}</span>}
               </label>
 
-              <p className="rounded-lg bg-amber-50 px-3.5 py-3 text-sm leading-5 text-amber-900">Esta postulación se guardará en el prototipo académico. Usa únicamente datos ficticios.</p>
+              <p className="rounded-lg bg-amber-50 px-3.5 py-3 text-sm leading-5 text-amber-900">Tu postulación se guardará en tu historial de Jobly. Usa únicamente datos ficticios.</p>
               {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm leading-5 text-red-700" role="alert">{error}</p>}
 
               <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

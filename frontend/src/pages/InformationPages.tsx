@@ -8,19 +8,23 @@ function InformationLayout({
   eyebrow,
   title,
   children,
+  showLegalContext = true,
 }: {
   eyebrow: ReactNode;
   title: ReactNode;
   children: ReactNode;
+  showLegalContext?: boolean;
 }) {
   return (
     <main className="min-h-screen bg-field px-4 py-10 sm:px-6 lg:px-16">
       <article className="mx-auto max-w-3xl rounded-xl border border-line bg-white p-6 shadow-card sm:p-10">
         <p className="text-sm font-semibold text-[#0A7A33]">{eyebrow}</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#181A1D]">{title}</h1>
-        <p className="mt-2 text-sm text-ink-3">
-          Proyecto acad&eacute;mico de demostraci&oacute;n &middot; Actualizado el 30 de noviembre de 2026
-        </p>
+        {showLegalContext && (
+          <p className="mt-2 text-sm text-ink-3">
+            Proyecto acad&eacute;mico de demostraci&oacute;n &middot; Actualizado el 30 de noviembre de 2026
+          </p>
+        )}
         <div className="mt-8 space-y-7 text-[15px] leading-7 text-[#181A1D]">{children}</div>
         <Link to="/" className="mt-9 inline-flex min-h-10 items-center font-semibold text-[#0A7A33] hover:underline">
           Volver al inicio
@@ -138,11 +142,10 @@ export function TermsPage() {
 
 export function HelpPage() {
   return (
-    <InformationLayout eyebrow="Centro de ayuda" title="Ayuda">
-      <FictionalDataNotice />
+    <InformationLayout eyebrow="Centro de ayuda" title="Ayuda" showLegalContext={false}>
 
       <Section title={<span>&iquest;Puedo iniciar sesi&oacute;n o crear una cuenta?</span>}>
-        <p>S&iacute;. El registro y el inicio de sesi&oacute;n funcionan con correo electr&oacute;nico y contrase&ntilde;a contra el backend local del prototipo. Las contrase&ntilde;as se guardan como hashes y los correos de recuperaci&oacute;n se capturan en Mailpit en <code className="rounded bg-field px-1.5 py-0.5 text-sm">http://localhost:8025</code>. Usa una contrase&ntilde;a ficticia exclusiva para las pruebas.</p>
+        <p>S&iacute;. Puedes registrarte e iniciar sesi&oacute;n con tu correo electr&oacute;nico y contrase&ntilde;a. Si olvidaste tu contrase&ntilde;a, solicita un enlace de recuperaci&oacute;n desde la pantalla de acceso.</p>
       </Section>
 
       <Section title={<span>&iquest;C&oacute;mo envío una postulaci&oacute;n?</span>}>
@@ -154,11 +157,11 @@ export function HelpPage() {
       </Section>
 
       <Section title={<span>&iquest;Las vacantes y empresas son reales?</span>}>
-        <p>No necesariamente. El prototipo usa contenido de muestra y no verifica ofertas ni perfiles de empresas.</p>
+        <p>Algunas fichas pueden incluir informaci&oacute;n de ejemplo. Revisa los detalles de cada vacante y confirma las condiciones directamente con la empresa antes de compartir informaci&oacute;n.</p>
       </Section>
 
       <Section title={<span>&iquest;C&oacute;mo contacto al equipo?</span>}>
-        <p>El proyecto no tiene un canal institucional de soporte configurado. El correo que se muestra en esta maqueta, <a className="font-semibold text-[#0A7A33] underline" href={`mailto:${SUPPORT_CONTACT}`}>{SUPPORT_CONTACT}</a>, es ficticio y no recibe mensajes. No env&iacute;es datos personales a trav&eacute;s de esta demostraci&oacute;n.</p>
+        <p>Consulta las preguntas frecuentes de este centro o visita el <Link to="/privacidad" className="font-semibold text-[#0A7A33] underline">Aviso de privacidad</Link> para conocer c&oacute;mo se gestionan los datos de tu cuenta.</p>
       </Section>
     </InformationLayout>
   );

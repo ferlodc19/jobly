@@ -1,6 +1,6 @@
 # Jobly
 
-Jobly es un proyecto académico de bolsa de trabajo. El repositorio usa exclusivamente cuentas, empresas, vacantes y postulaciones sintéticas de prueba. No agregues datos personales reales ni secretos a Git.
+Jobly es una plataforma de bolsa de trabajo. El entorno local usa cuentas, empresas, vacantes y postulaciones sintéticas. No agregues datos personales reales ni secretos a Git.
 
 ## Funciones disponibles en el código
 

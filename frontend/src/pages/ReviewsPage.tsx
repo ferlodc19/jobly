@@ -246,7 +246,7 @@ export function ReviewFormPage() {
             </div>
           ) : (
             <>
-              <p className="mt-2 rounded-lg bg-amber-50 p-4 text-sm leading-6 text-amber-950">Jobly es un prototipo académico. Para probar el formulario, usa datos ficticios; no incluyas nombres, teléfonos, correos ni detalles que identifiquen a una persona. Las reseñas quedan pendientes de revisión y no se publican automáticamente.</p>
+              <p className="mt-2 rounded-lg bg-amber-50 p-4 text-sm leading-6 text-amber-950">No incluyas nombres, teléfonos, correos ni detalles que identifiquen a una persona. Las reseñas quedan pendientes de revisión y no se publican automáticamente.</p>
               <form className="mt-6 space-y-5" onSubmit={(event) => { void handleSubmit(event); }}>
                 <fieldset>
                   <legend className="text-sm font-semibold text-ink">Calificación general</legend>
