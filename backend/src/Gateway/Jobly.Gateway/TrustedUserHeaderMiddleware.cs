@@ -75,6 +75,8 @@ public sealed class TrustedUserHeaderMiddleware(RequestDelegate next, IHttpClien
 
         if (route.Equals("/api/identity/cv", StringComparison.OrdinalIgnoreCase))
             return HttpMethods.IsGet(method) || HttpMethods.IsPut(method);
+        if (route.Equals("/api/identity/profile", StringComparison.OrdinalIgnoreCase))
+            return HttpMethods.IsPut(method);
         if (route.Equals("/api/identity/role", StringComparison.OrdinalIgnoreCase)) return true;
         if (route.Equals("/api/salaries", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsPost(method)) return true;
         if (route.Equals("/api/salaries/pending", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsGet(method)) return true;
