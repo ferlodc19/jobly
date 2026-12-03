@@ -1,39 +1,32 @@
 # Base de datos de Jobly
 
-Jobly utiliza MySQL 8.0 en la base `jobly_db`. Una instalación nueva carga `init/01-jobly.sql` (esquema y datos iniciales) y después `init/02-empleos-demostracion.sql` (36 empresas, 36 vacantes variadas y tres reseñas aprobadas de muestra por empresa, incluidas seis vacantes remotas de tecnología). Los contadores de reseñas son agregados sintéticos y pueden representar más opiniones que las filas de muestra guardadas. No incluyas datos personales reales ni contraseñas en los scripts SQL.
+Jobly utiliza MySQL 8.0 y la base de datos `jobly_db`. Una instalación nueva ejecuta, en orden, `init/01-jobly.sql` y `init/02-empleos-demostracion.sql`.
 
-## Dominios
+El primer archivo crea el esquema principal y sus datos iniciales. El segundo agrega empresas y vacantes de distintos sectores, vacantes remotas y reseñas de demostración aprobadas. Los datos de empresas, vacantes y cuentas de ejemplo son sintéticos. Las cifras de reseñas mostradas por las empresas son métricas de muestra y no corresponden necesariamente al número de filas de reseña cargadas.
 
-- **Identity:** `usuarios`, sesiones, tokens de recuperación y `curriculos`.
-- **Companies:** `empresas`.
-- **Jobs:** `vacantes`, `vacantes_guardadas`, `postulaciones`, `alertas_empleo` y `notificaciones`.
-- **Reviews:** `resenas`, `votos_utiles_resenas` y `entrevistas`.
-- **Salaries:** `sueldos`.
+## Propiedad de datos por servicio
 
-Los servicios conservan la propiedad de sus tablas. Para obtener datos de otro dominio, usan las APIs internas; no deben consultar esas tablas directamente ni hacer `JOIN` entre dominios.
+| Servicio | Tablas |
+|---|---|
+| Identity | `usuarios`, `sesiones`, tokens de recuperación y `curriculos` |
+| Companies | `empresas` |
+| Jobs | `vacantes`, `vacantes_guardadas`, `postulaciones`, `alertas_empleo` y `notificaciones` |
+| Reviews | `resenas`, `votos_utiles_resenas` y `entrevistas` |
+| Salaries | `sueldos` |
+
+Cada servicio accede a las tablas de su dominio. Los datos de otros dominios se obtienen mediante las APIs internas, sin consultas cruzadas ni `JOIN` entre servicios.
 
 ## Migraciones
 
-Los scripts incrementales están en `migrations/` y comienzan con la fecha `20261130`. Algunas migraciones antiguas no son idempotentes, por lo que no se deben ejecutar en bloque sobre una base ya existente. Comprueba primero el esquema y aplica únicamente los scripts que todavía no se hayan ejecutado, respetando sus dependencias. Para bases nuevas, usa `init/01-jobly.sql` en lugar de repetir las migraciones.
+Los scripts incrementales se encuentran en `migrations/` y sus nombres indican el orden y el cambio que introducen. En una base de datos existente, compara el esquema actual con cada script y aplica solo los cambios pendientes, respetando las dependencias. No ejecutes de nuevo una migración que ya se aplicó si no comprueba previamente la existencia de sus objetos.
 
-Las migraciones recientes agregan:
+Las migraciones cubren, entre otros cambios, sesiones y contraseñas, recuperación de cuenta, modalidad de vacantes, perfil y CV, postulaciones, portal de reclutadores, moderación, salarios, entrevistas, alertas y notificaciones. Para una base vacía, utiliza los archivos de `init/` en vez de aplicar también todas las migraciones históricas.
 
-- modalidad y filtros de vacantes;
-- CV estructurado, contacto y `cv_snapshot` de postulaciones;
-- relación reclutador-empresa y soporte para administrar vacantes y candidaturas;
-- roles de moderación, votos útiles, estados de moderación para reseñas, sueldos y entrevistas;
-- alertas de empleo y notificaciones.
-- empresas y vacantes de demostración para sectores diversos.
+## Cuentas de prueba
 
-Si el proyecto se ejecuta con Docker, la aplicación de migraciones y la reconstrucción de servicios deben realizarse de forma coordinada. Usa solo el usuario de base de datos local definido en `.env`; ese archivo está ignorado por Git.
+Las cuentas de ejemplo usan direcciones del dominio reservado `.test`. Puedes crear una cuenta candidata o reclutadora desde la aplicación. La cuenta moderadora usa `MODERATOR_SEED_EMAIL` (por defecto `moderator@jobly.test`); define `MODERATOR_SEED_PASSWORD` en el archivo local `.env` para habilitarla. Identity administra su contraseña y guarda el hash, no la contraseña en texto claro.
 
-## Datos de prueba
+## Referencias
 
-Las cuentas semilla usan el dominio reservado `jobly.test`. La cuenta moderadora sintética es `moderator@jobly.test`; para habilitar su acceso, configura `MODERATOR_SEED_PASSWORD` localmente en `.env`. No pongas esa contraseña en el repositorio. La contraseña se almacena como hash por Identity.
-
-Las empresas y vacantes semilla también son ficticias. La tabla `postulaciones` conserva el CV enviado como JSON para mantener la versión que vio el reclutador aunque el candidato edite su perfil después.
-
-## Documentación del modelo
-
-- [Reglas de base de datos](../docs/base-de-datos.md)
-- [Diagrama entidad-relación](../docs/erd/)
+- [Modelo y reglas de datos](../docs/base-de-datos.md)
+- [Diagrama entidad-relación](../docs/erd/README.md)

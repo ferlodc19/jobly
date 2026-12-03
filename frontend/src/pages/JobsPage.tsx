@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { JobWithCompanyMeta } from '../types/jobly';
 import { ApiError } from '../services/apiClient';
-import { getJobs } from '../services/jobsApi';
+import { getJob, getJobs } from '../services/jobsApi';
 import type { WorkModality } from '../types/jobly';
 import { formatSalaryRangeMXN } from '../services/formatters';
 import { useSavedJobs } from '../context/useSavedJobs';
@@ -44,9 +44,10 @@ function formatModalityLabel(modality: WorkModality): string {
 
 export function JobsPage() {
   const [searchParams] = useSearchParams();
+  const deepLinkedJobId = searchParams.get('id') ?? '';
   const { savedIds, toggleSaveJob, pendingIds, error: savedError, clearError: clearSavedError } = useSavedJobs();
   const [activeTab, setActiveTab] = useState<'for_you' | 'search'>(() =>
-    searchParams.has('q') || searchParams.has('l') ? 'search' : 'for_you'
+    searchParams.has('q') || searchParams.has('l') || searchParams.has('id') ? 'search' : 'for_you'
   );
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [locationQuery, setLocationQuery] = useState(() => searchParams.get('l') ?? '');
@@ -54,6 +55,9 @@ export function JobsPage() {
 
   const [selectedJobId, setSelectedJobId] = useState<string>(searchParams.get('id') ?? '');
   const [jobs, setJobs] = useState<JobWithCompanyMeta[]>([]);
+  const [deepLinkedJob, setDeepLinkedJob] = useState<JobWithCompanyMeta | null>(null);
+  const [deepLinkLoading, setDeepLinkLoading] = useState(Boolean(deepLinkedJobId));
+  const [deepLinkError, setDeepLinkError] = useState('');
   const [totalJobs, setTotalJobs] = useState(0);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -110,9 +114,47 @@ export function JobsPage() {
     };
   }, [query, locationQuery, modalityFilter, page, refreshKey]);
 
+  useEffect(() => {
+    if (!deepLinkedJobId) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setDeepLinkLoading(true);
+      setDeepLinkError('');
+      getJob(deepLinkedJobId)
+        .then((job) => {
+          if (active) setDeepLinkedJob(job);
+        })
+        .catch((requestError: unknown) => {
+          if (!active) return;
+          setDeepLinkedJob(null);
+          setDeepLinkError(requestError instanceof Error ? requestError.message : 'No se pudo cargar la vacante seleccionada.');
+        })
+        .finally(() => {
+          if (active) setDeepLinkLoading(false);
+        });
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [deepLinkedJobId]);
+
   const activeJob: JobWithCompanyMeta | undefined = useMemo(() => {
-    return jobs.find((job) => job.id === selectedJobId) ?? jobs[0];
-  }, [jobs, selectedJobId]);
+    const selectedJob = jobs.find((job) => job.id === selectedJobId);
+    if (selectedJob) return selectedJob;
+    if (selectedJobId && selectedJobId === deepLinkedJobId) {
+      return deepLinkedJob?.id === selectedJobId ? deepLinkedJob : undefined;
+    }
+    return jobs[0];
+  }, [deepLinkedJob, deepLinkedJobId, jobs, selectedJobId]);
+
+  const visibleJobs = useMemo(() => {
+    if (deepLinkedJob && !jobs.some((job) => job.id === deepLinkedJob.id)) {
+      return [deepLinkedJob, ...jobs];
+    }
+    return jobs;
+  }, [deepLinkedJob, jobs]);
 
   async function handleApply(job: JobWithCompanyMeta) {
     if (job.applyMethod === 'external' && job.externalUrl) {
@@ -346,7 +388,7 @@ export function JobsPage() {
           <div className="rounded-xl border border-line bg-white p-12 text-center text-sm text-ink-2 shadow-xs" role="status">
             Cargando vacantes…
           </div>
-        ) : jobs.length === 0 ? (
+        ) : jobs.length === 0 && !deepLinkedJob && !deepLinkedJobId ? (
           <div className="rounded-xl border border-line bg-white p-12 text-center shadow-xs">
             <h2 className="text-[20px] font-bold text-ink">
               No encontramos vacantes que coincidan con tu búsqueda
@@ -359,7 +401,7 @@ export function JobsPage() {
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_1fr]">
             {/* Lista izquierda */}
             <div className="space-y-3">
-              {jobs.map((job) => {
+              {visibleJobs.map((job) => {
                 const isSelected = activeJob?.id === job.id;
                 const isSaved = savedIds.includes(job.id);
 
@@ -647,6 +689,11 @@ export function JobsPage() {
                   </Link>
                 </section>
               </div>
+            )}
+            {!activeJob && selectedJobId === deepLinkedJobId && Boolean(deepLinkedJobId) && (
+              <section className="rounded-xl border border-line bg-white p-6 text-sm text-ink-2 shadow-xs" role={deepLinkError ? 'alert' : 'status'}>
+                {deepLinkError ? `No pudimos cargar la vacante seleccionada. ${deepLinkError}` : deepLinkLoading ? 'Cargando la vacante seleccionada…' : 'No encontramos la vacante seleccionada.'}
+              </section>
             )}
           </div>
         )}

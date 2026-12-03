@@ -1,7 +1,3 @@
-# Diseño
+# Diseño de interfaz
 
-Guarda aquí los archivos de diseño para que todo el equipo los tenga en el repositorio:
-
-- `Jobly_Manual_de_interfaz.docx`: manual con logo, colores, tipografía, componentes y vistas.
-- `logos/`: contenido de `jobly_logos.zip` (el logo elegido es **Lupa**).
-- Enlace al lienzo de diseño: agrégalo en este archivo.
+La interfaz de Jobly se implementa en `frontend/` con React y Tailwind CSS. Esta carpeta no contiene actualmente archivos de diseño adicionales. Los estilos, componentes y páginas de referencia están en `frontend/src/`.

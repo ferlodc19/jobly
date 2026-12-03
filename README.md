@@ -1,78 +1,79 @@
 # Jobly
 
-Jobly es una plataforma de bolsa de trabajo. El entorno local usa cuentas, empresas, vacantes y postulaciones sintéticas. No agregues datos personales reales ni secretos a Git.
+Jobly es una bolsa de trabajo web con perfiles para candidatos y reclutadores. El repositorio reúne una aplicación React y un backend dividido en servicios .NET, con MySQL como almacenamiento principal.
 
-## Funciones disponibles en el código
+## Funcionalidades
 
-- **Candidatos:** registro e inicio de sesión con cookie `HttpOnly`, recuperación local de contraseña con Mailpit, CV estructurado en `/perfil`, vacantes guardadas, postulaciones con copia congelada del CV (`cvSnapshot`) y alertas de empleo.
-- **Reclutadores:** alta de una empresa por cuenta en `/para-empresas`, publicación y administración de vacantes en `/empresa/panel`, revisión de postulantes y actualización del estado de cada candidatura.
-- **Comunidad:** reseñas, votos útiles, salarios y experiencias de entrevista. Los aportes nuevos esperan moderación; `/moderacion` permite revisar los elementos pendientes.
-- **Exploración:** inicio, empleos, empresas, perfiles de empresa y sueldos consumen los servicios HTTP a través del Gateway.
+- Búsqueda y consulta de vacantes, empresas, salarios, reseñas y experiencias de entrevista.
+- Registro e inicio de sesión con correo y contraseña, sesión mediante cookie `HttpOnly` y recuperación de contraseña por correo.
+- Perfil profesional con CV estructurado, vacantes guardadas, postulaciones con copia del CV enviada (`cvSnapshot`) y alertas de empleo.
+- Portal de reclutadores para registrar una empresa, publicar vacantes, administrar su estado y consultar postulantes.
+- Moderación de reseñas, salarios y entrevistas; votos de utilidad en reseñas.
 
-El registro y el inicio de sesión se realizan con correo electrónico y contraseña. La carga privada de PDF, el envío real del CV a empresas y el envío de correo fuera del entorno local aún no forman parte del flujo configurado. Mailpit captura los correos de desarrollo.
+## Arquitectura y tecnologías
 
-## Arquitectura
-
-| Servicio | Dominio de datos |
+| Componente | Tecnología y responsabilidad |
 |---|---|
-| Identity | cuentas, sesiones y CV |
-| Companies | empresas |
-| Jobs | vacantes, guardados, postulaciones, alertas y notificaciones |
-| Reviews | reseñas, votos útiles y entrevistas |
-| Salaries | reportes salariales |
-| Gateway | validación de sesión y proxy HTTP YARP |
+| Frontend | React, TypeScript, Vite, Tailwind CSS y React Router |
+| Gateway | ASP.NET Core y YARP; enruta las solicitudes y valida la sesión |
+| Identity | .NET 10; cuentas, sesiones, recuperación de contraseña y CV |
+| Companies | .NET 10; catálogo y perfiles de empresas |
+| Jobs | .NET 10; vacantes, guardados, postulaciones, alertas y notificaciones |
+| Reviews | .NET 10; reseñas, votos y experiencias de entrevista |
+| Salaries | .NET 10; reportes salariales y moderación |
+| Persistencia | MySQL 8.0, base `jobly_db` |
+| Infraestructura local | Docker Compose, RabbitMQ y Mailpit |
 
-Los servicios usan .NET 10, MySQL 8.0 y YARP. RabbitMQ está disponible en Compose para mensajería. El frontend usa React, TypeScript, Vite y Tailwind CSS.
+Cada servicio mantiene su dominio de datos. La comunicación entre dominios se realiza mediante HTTP interno y, cuando está configurado, mensajería. Mailpit captura los correos del entorno local.
 
 ## Requisitos
 
 - Node.js y npm.
-- .NET SDK 10 para compilar el backend localmente.
-- Docker Desktop con Docker Compose para ejecutar la aplicación completa.
+- .NET SDK 10 para compilar los servicios.
+- Docker Desktop o Docker Engine con Docker Compose para ejecutar el stack completo.
 
-## Configuración y ejecución local
+## Configuración local
 
-Desde la raíz del repositorio, crea `.env` a partir del ejemplo y define contraseñas ficticias para el entorno local. `.env` está excluido de Git.
+Desde la raíz, crea `.env` a partir de la plantilla y configura claves y contraseñas locales:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Para habilitar el usuario moderador sintético, define `MODERATOR_SEED_PASSWORD` en `.env` con una contraseña de desarrollo. Identity crea o actualiza esa cuenta al iniciar; la contraseña no se guarda en el repositorio.
+Para habilitar la cuenta moderadora, establece `MODERATOR_SEED_PASSWORD` en `.env`. Identity crea o actualiza esa cuenta al iniciar.
 
-### Cuentas sintéticas de prueba
+Las empresas, vacantes y reseñas iniciales se cargan desde `database/init/`. Para probar el rol candidato, regístrate en `/acceso` con un correo ficticio, por ejemplo `candidate@jobly.test`. Para probar el portal, registra otra cuenta ficticia y crea su empresa desde `/para-empresas`. La cuenta moderadora usa el correo definido por `MODERATOR_SEED_EMAIL` (por defecto `moderator@jobly.test`) y la contraseña configurada localmente.
 
-- **Candidato:** regístrate en `/acceso` con un correo ficticio nuevo, por ejemplo `candidate.local@jobly.test`, y una contraseña de desarrollo. Los usuarios semilla `candidate@jobly.test` y `reviewer@jobly.test` solo aportan datos de demostración y no tienen contraseña configurada.
-- **Reclutador:** regístrate con otro correo ficticio nuevo, por ejemplo `recruiter.local@jobly.test`; después abre `/para-empresas` para registrar la empresa sintética que administrará esa cuenta.
-- **Moderador:** configura `MODERATOR_SEED_PASSWORD` en `.env` y accede con `moderator@jobly.test`. Identity crea o actualiza esta cuenta al iniciar. No compartas ni guardes la contraseña en Git.
+Los scripts de `database/migrations/` son cambios incrementales. En bases existentes, revisa qué migraciones ya se aplicaron antes de ejecutar las pendientes. Las instalaciones nuevas usan los scripts de `database/init/`.
 
-Los correos de ejemplo usan el dominio reservado `.test`. Usa contraseñas ficticias, únicas para el proyecto, y no incluyas información personal real.
+## Ejecutar
 
-Aplica en MySQL las migraciones pendientes de `database/migrations/` en orden numérico antes de iniciar las versiones nuevas de los servicios. Los scripts de una base ya existente deben aplicarse según su estado actual; evita ejecutar dos veces migraciones que no comprueben previamente si sus cambios existen.
+Para iniciar los servicios:
 
 ```powershell
 docker compose up -d --build
 ```
 
-El frontend web de Compose se activa con el perfil `web` y se sirve en `http://localhost:3000`. Para desarrollo con Vite, usa otra terminal:
+El frontend de Compose usa el perfil `web` y queda disponible en `http://localhost:3000`. Mailpit se consulta en `http://localhost:8025`; su servidor SMTP local usa el puerto `1025`. Para trabajar con Vite desde `frontend/`:
 
 ```powershell
-npm --prefix frontend ci
-npm --prefix frontend run dev
+npm ci
+npm run dev
 ```
 
-Vite normalmente sirve en `http://localhost:5173`. El Gateway está en `http://localhost:5000`; Mailpit en `http://localhost:8025` y su SMTP local en el puerto `1025`.
+Vite normalmente queda en `http://localhost:5173`; el Gateway local escucha en `http://localhost:5000`.
 
-## Rutas de la aplicación
+## Rutas principales
 
-- `/`, `/empleos`, `/empresas`, `/empresas/:slug`, `/sueldos`
-- `/guardados` (pestañas Guardados, Postulaciones y Alertas)
-- `/acceso`, `/perfil`, `/para-empresas`, `/empresa/panel`, `/moderacion`
-- `/terminos`, `/privacidad`, `/ayuda` y la página 404
+- Candidatos: `/`, `/empleos`, `/guardados`, `/alertas`, `/acceso` y `/perfil`.
+- Empresas: `/empresas`, `/empresas/:slug`, `/empresas/:slug/resenas`, `/empresas/:slug/resenas/nueva` y `/empresas/:slug/entrevistas`.
+- Salarios: `/sueldos`, `/sueldos/:puesto` y `/sueldos/agregar`.
+- Reclutadores: `/para-empresas` y `/empresa/panel`.
+- Cuenta y comunidad: `/mis-resenas`, `/moderacion`, `/privacidad`, `/terminos` y `/ayuda`.
 
-Las rutas privadas requieren una sesión válida. El Gateway elimina cualquier `X-User-Id` recibido desde el navegador y lo deriva de la cookie de sesión validada con Identity. Los endpoints de servicio a servicio no deben exponerse como rutas públicas.
+Las rutas privadas requieren una sesión válida. El Gateway valida la cookie y establece el encabezado interno `X-User-Id` para los servicios.
 
-## Verificaciones locales
+## Comprobaciones locales
 
 ```powershell
 dotnet build backend/Jobly.slnx --no-restore
@@ -81,13 +82,13 @@ npm --prefix frontend run build
 git diff --check
 ```
 
-La compilación y el lint comprueban el código, pero la validación funcional completa requiere que MySQL y los contenedores actualizados estén activos. Usa solamente cuentas `@jobly.test` y datos inventados durante las pruebas.
-
-## Documentación adicional
+## Documentación
 
 - [Arquitectura](docs/arquitectura.md)
-- [Reglas y esquema de base de datos](docs/base-de-datos.md)
-- [Guía de migraciones](database/README.md)
+- [Esquema y reglas de base de datos](docs/base-de-datos.md)
+- [Migraciones y datos iniciales](database/README.md)
+- [Guía de despliegue](docs/despliegue.md)
 - [Flujo de trabajo con Git](docs/flujo-de-trabajo.md)
 - [Diseño de interfaz](docs/design/README.md)
-- [Contrato de API frontend](docs/contrato-api-frontend-propuesto.md)
+- [Contrato propuesto para frontend](docs/contrato-api-frontend-propuesto.md)
+- [Diagrama entidad-relación](docs/erd/README.md)

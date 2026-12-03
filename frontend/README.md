@@ -1,59 +1,58 @@
-﻿# Frontend de Jobly
+# Frontend de Jobly
 
-Aplicación construida con React, TypeScript, Vite y Tailwind CSS. Inicio, empleos, empresas, acceso, perfil, postulaciones y reseñas consumen los servicios disponibles mediante el API Gateway.
+Aplicación web de Jobly construida con React, TypeScript, Vite, Tailwind CSS y React Router. Las solicitudes de datos pasan por el API Gateway y los servicios HTTP definidos en `src/services/`.
 
 ## Requisitos y desarrollo
 
-Se requiere Node.js LTS y npm. Desde esta carpeta:
+Se requiere Node.js y npm. Desde esta carpeta:
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-Vite muestra la URL local, normalmente `http://localhost:5173`. El gateway local usa `http://localhost:5000` (`VITE_API_URL` en `.env.example`).
+Vite muestra la dirección local, normalmente `http://localhost:5173`. La variable `VITE_API_URL` configura la URL del Gateway; en el entorno local de Compose se usa `http://localhost:5000`.
 
 ## Comandos
 
 ```powershell
 npm run lint
 npm run build
+npm run preview
 ```
 
-`lint` ejecuta ESLint. `build` comprueba TypeScript y genera el sitio estático en `dist/`.
+`lint` ejecuta ESLint. `build` comprueba TypeScript y genera el sitio en `dist/`. `preview` sirve localmente el último build.
 
 ## Rutas
 
-| Ruta | Estado |
+| Ruta | Funcionalidad |
 |---|---|
-| `/` | Inicio conectado con vacantes y empresas de la API; secciones de salarios permanecen de muestra |
-| `/empleos` | Búsqueda, detalle, filtros, guardados y postulación interna conectados con Jobs |
-| `/guardados` | Vacantes guardadas y postulaciones de la cuenta |
-| `/alertas` | Demo local; no envía notificaciones |
-| `/empresas` | Catálogo conectado con Companies |
-| `/empresas/:slug` | Perfil conectado con Companies y Jobs |
-| `/empresas/:slug/resenas` | Reseñas aprobadas desde Reviews |
-| `/empresas/:slug/resenas/nueva` | Formulario autenticado; envía reseñas a revisión |
-| `/mis-resenas` | Reseñas propias y su estado de moderación |
-| `/empresas/:slug/entrevistas` | Experiencias de entrevista de muestra |
-| `/sueldos`, `/sueldos/:puesto`, `/sueldos/agregar` | Datos y formulario de muestra |
-| `/acceso` | Registro, inicio, recuperación y cambio de contraseña conectados con Identity |
-| `/perfil` | CV estructurado conectado con Identity |
-| `/privacidad`, `/terminos`, `/ayuda` | Páginas informativas |
-| Cualquier ruta no reconocida | Página 404 |
+| `/` | Inicio con vacantes y empresas destacadas |
+| `/empleos` | Búsqueda, filtros, detalle, guardado y postulación |
+| `/guardados` | Pestañas de empleos guardados, postulaciones y alertas |
+| `/alertas` | Administración de alertas de empleo |
+| `/empresas` | Catálogo de empresas |
+| `/empresas/:slug` | Perfil, vacantes, reseñas, salarios y entrevistas de la empresa |
+| `/empresas/:slug/resenas` | Reseñas de la empresa |
+| `/empresas/:slug/resenas/nueva` | Envío de una reseña |
+| `/empresas/:slug/entrevistas` | Experiencias de entrevista |
+| `/mis-resenas` | Reseñas enviadas por la cuenta activa |
+| `/sueldos`, `/sueldos/:puesto`, `/sueldos/agregar` | Búsqueda, detalle y envío de reportes salariales |
+| `/acceso` | Registro, inicio de sesión y recuperación de contraseña |
+| `/perfil` | Información de cuenta y CV estructurado |
+| `/para-empresas`, `/empresa/panel` | Registro de empresa y administración de vacantes y postulaciones |
+| `/moderacion` | Revisión de reseñas, salarios y entrevistas pendientes |
+| `/privacidad`, `/terminos`, `/ayuda` | Información y ayuda |
+| Cualquier ruta desconocida | Página 404 |
 
-## Estado de funciones
-
-Las reseñas nuevas se guardan como pendientes y no aparecen públicamente hasta ser aprobadas. La votación de utilidad aún no está conectada. Usa únicamente contenido ficticio para probar y no incluyas nombres, correos, teléfonos ni otros datos que identifiquen a una persona. Alertas, entrevistas y salarios todavía usan datos de muestra.
-
-El CV no tiene carga de PDF y las postulaciones aún no se entregan a empresas. Antes de publicar el producto, sustituye los datos institucionales ficticios y revisa los textos legales.
+Las vistas privadas requieren una sesión. Los formularios de reseñas, salarios y entrevistas envían aportes a revisión; el contenido pendiente no se publica hasta ser aprobado. El CV se guarda como información estructurada y se conserva una copia en cada postulación.
 
 ## Contenedor
 
-Desde la raíz del repositorio, el frontend opcional se puede iniciar con:
+Desde la raíz del repositorio, el frontend de Compose se inicia con:
 
 ```powershell
 docker compose --profile web up --build
 ```
 
-Luego abre `http://localhost:3000`.
+Abre `http://localhost:3000`.
